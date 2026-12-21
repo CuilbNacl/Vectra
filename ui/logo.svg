@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <!-- 扁平化钴蓝圆角底板 -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#2563EB"/>
+
+  <!-- 顶部贝塞尔控制柄与极简锚点 -->
+  <line x1="17" y1="16" x2="47" y2="16" stroke="#93C5FD" stroke-width="2.4" stroke-linecap="round"/>
+  <rect x="12" y="13" width="6.2" height="6.2" rx="1.6" fill="#FFFFFF"/>
+  <rect x="45.8" y="13" width="6.2" height="6.2" rx="1.6" fill="#FFFFFF"/>
+  <circle cx="32" cy="16" r="3.6" fill="#2563EB" stroke="#FFFFFF" stroke-width="2.4"/>
+
+  <!-- 双面扁平化锐利几何 V / 矢量钢笔尖（左纯白，右浅冰蓝） -->
+  <path d="M14.5 23.5H23.8L32 41.8V53L14.5 23.5Z" fill="#FFFFFF"/>
+  <path d="M49.5 23.5H40.2L32 41.8V53L49.5 23.5Z" fill="#DBEAFE"/>
+</svg>

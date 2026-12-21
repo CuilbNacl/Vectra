@@ -1,0 +1,3443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vectra 拓径 — 位图矢量化与路径编辑器</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<script>
+  try {
+    const savedTheme = localStorage.getItem("vc_theme");
+    if (savedTheme === "light" || savedTheme === "dark") {
+      document.documentElement.setAttribute("data-theme", savedTheme);
+    }
+  } catch {}
+</script>
+<style>
+  @font-face {
+    font-family: "MiSans";
+    src: url("/fonts/MiSansVF.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  :root,
+  [data-theme="dark"] {
+    --bg-app: #0d0f12;
+    --bg-panel: #13161b;
+    --bg-card: #181c22;
+    --bg-hover: #212730;
+    --bg-subbar: #111419;
+    --bg-statusbar: #0c0e11;
+    --bg-viewport: #0f1216;
+    --border: #262c36;
+    --border-hover: #3c4657;
+    --text-main: #e2e8f0;
+    --text-strong: #f8fafc;
+    --text-title: #cbd5e1;
+    --text-dim: #94a0b4;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: rgba(37, 99, 235, 0.14);
+    --accent-border: rgba(59, 130, 246, 0.44);
+    --accent-text: #7cb3ff;
+    --ai-accent: #c2590e;
+    --ai-accent-hover: #a84b0a;
+    --blue-stat: #60a5fa;
+    --green: #10b981;
+    --amber: #f59e0b;
+    --red: #f87171;
+    --purple: #a78bfa;
+    --cyan: #22d3ee;
+    --checker-a: #1d2128;
+    --checker-b: #14171d;
+    --bg-drop: rgba(19, 22, 27, 0.94);
+    --drop-border: #333c4a;
+    --bg-loading: rgba(15, 18, 22, 0.94);
+    --loading-text: #7cb3ff;
+    --scroll-thumb: #2f3644;
+    --artboard-shadow: 0 8px 28px rgba(0, 0, 0, 0.48);
+    --panel-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    --artboard-outline: 1px solid rgba(255, 255, 255, 0.14);
+    --wireframe-fill: rgba(59, 130, 246, 0.08);
+    --wireframe-stroke: #38bdf8;
+  }
+  [data-theme="light"] {
+    --bg-app: #eef1f5;
+    --bg-panel: #f8f9fb;
+    --bg-card: #ffffff;
+    --bg-hover: #edf1f7;
+    --bg-subbar: #f2f4f8;
+    --bg-statusbar: #e9edf3;
+    --bg-viewport: #e6ebf2;
+    --border: #d5dce6;
+    --border-hover: #9aa7ba;
+    --text-main: #1a2230;
+    --text-strong: #090d16;
+    --text-title: #111827;
+    --text-dim: #4b5563;
+    --accent: #1d4ed8;
+    --accent-hover: #1e40af;
+    --accent-soft: rgba(29, 78, 216, 0.08);
+    --accent-border: rgba(29, 78, 216, 0.36);
+    --accent-text: #1d4ed8;
+    --ai-accent: #c2510a;
+    --ai-accent-hover: #9a3f08;
+    --blue-stat: #1d4ed8;
+    --green: #059669;
+    --amber: #d97706;
+    --red: #dc2626;
+    --purple: #6d28d9;
+    --cyan: #0e7490;
+    --checker-a: #dde3ec;
+    --checker-b: #f4f6f9;
+    --bg-drop: rgba(255, 255, 255, 0.96);
+    --drop-border: #aeb9c9;
+    --bg-loading: rgba(255, 255, 255, 0.96);
+    --loading-text: #1d4ed8;
+    --scroll-thumb: #c4cddb;
+    --artboard-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
+    --panel-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+    --artboard-outline: 1px solid rgba(15, 23, 42, 0.14);
+    --wireframe-fill: rgba(29, 78, 216, 0.08);
+    --wireframe-stroke: #1d4ed8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, button, input, select, textarea {
+    font-family: "MiSans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  body {
+    background: var(--bg-app);
+    color: var(--text-main);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* 顶部工具栏 — 单行扁平工业风 */
+  .topbar {
+    height: 46px;
+    min-height: 46px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    padding: 0 12px;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-strong);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .brand-logo {
+    width: 24px;
+    height: 24px;
+    display: block;
+    flex-shrink: 0;
+  }
+  .brand-name {
+    font-weight: 700;
+    font-size: 14.5px;
+    letter-spacing: 0.2px;
+    color: var(--text-strong);
+  }
+  .brand-sep {
+    width: 1px;
+    height: 13px;
+    background: var(--border-hover);
+    flex-shrink: 0;
+  }
+  .brand-cn {
+    font-weight: 500;
+    font-size: 13px;
+    color: var(--text-dim);
+    letter-spacing: 0.4px;
+  }
+  .brand-badge {
+    background: var(--bg-card);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    padding: 1px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-dim);
+    background: var(--bg-card);
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .dot-live {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    flex-shrink: 0;
+  }
+  .dot-live.offline { background: var(--red); }
+
+  .view-tabs {
+    display: flex;
+    background: var(--bg-app);
+    padding: 2px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .view-tab {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    padding: 4px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background .12s, color .12s;
+  }
+  .view-tab:hover { color: var(--text-strong); background: var(--bg-hover); }
+  .view-tab.active {
+    background: var(--accent);
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .btn {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    transition: background .12s, border-color .12s, color .12s;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: var(--border-hover);
+    color: var(--text-strong);
+  }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+    color: #ffffff;
+  }
+  .btn-icon { width: 13px; height: 13px; display: block; flex-shrink: 0; }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+  /* 主体三栏布局 */
+  .workspace {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  /* 左侧参数面板 */
+  .sidebar {
+    width: 306px;
+    background: var(--bg-panel);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .sidebar::-webkit-scrollbar,
+  .rightbar::-webkit-scrollbar { width: 5px; }
+  .sidebar::-webkit-scrollbar-thumb,
+  .rightbar::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 3px; }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 11px;
+  }
+  .card-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-title);
+    margin-bottom: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 20px;
+    white-space: nowrap;
+  }
+  .card-heading {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    letter-spacing: 0.1px;
+  }
+  .card-sub-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-dim);
+    margin: 9px 0 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  .preset-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .preset-badge {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent-text);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 1px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .preset-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .preset-btn {
+    position: relative;
+    min-width: 0;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    padding: 6px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    transition: background .12s, border-color .12s, color .12s;
+  }
+  .preset-btn:hover {
+    border-color: var(--border-hover);
+    color: var(--text-strong);
+    background: var(--bg-hover);
+  }
+  .preset-btn.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--text-strong);
+  }
+  .preset-btn .p-name {
+    font-weight: 600;
+    font-size: 12px;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .preset-btn .p-tag {
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .preset-btn.active .p-tag { color: var(--accent-text); }
+  .preset-btn.preset-hero {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 9px;
+    border-left: 2.5px solid var(--accent);
+  }
+  .preset-btn.preset-hero .p-tag {
+    flex-shrink: 0;
+  }
+  .preset-desc {
+    margin-top: 8px;
+    padding: 7px 8px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+  .preset-del {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    font-size: 11px;
+    color: var(--red);
+    padding: 0 3px;
+    border-radius: 3px;
+  }
+
+  .strat-matrix {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    margin: 7px 0 8px;
+  }
+  .strat-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 5px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg-panel);
+    color: var(--text-dim);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background .12s, border-color .12s, color .12s;
+  }
+  .strat-chip span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .strat-chip:hover { border-color: var(--border-hover); color: var(--text-main); background: var(--bg-hover); }
+  .strat-chip.on {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--text-strong);
+    font-weight: 600;
+  }
+  .strat-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 1px;
+    background: var(--border-hover);
+    flex-shrink: 0;
+  }
+  .strat-chip.on .strat-dot { background: var(--accent); }
+
+  .telemetry-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.45;
+  }
+  .telemetry-pill {
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    color: var(--accent-text);
+    font-weight: 600;
+    font-size: 11px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ctrl { margin-bottom: 9px; }
+  .ctrl:last-child { margin-bottom: 0; }
+  .ctrl-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+    font-size: 12px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .ctrl-row > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ctrl-val {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--text-main);
+    font-size: 11.5px;
+    flex-shrink: 0;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    height: 4px;
+    cursor: pointer;
+  }
+  select, input[type="color"] {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    border-radius: 4px;
+    padding: 5px 7px;
+    font-size: 12px;
+    width: 100%;
+    outline: none;
+    transition: border-color .12s;
+  }
+  select:focus, input[type="color"]:focus {
+    border-color: var(--accent);
+  }
+  .check-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 7px;
+    font-size: 12px;
+    color: var(--text-main);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .check-row:last-child { margin-bottom: 0; }
+  .check-row > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .check-row input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* 中央画布区 */
+  .stage-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    position: relative;
+  }
+
+  /* 画布二级操作条 */
+  .subbar {
+    min-height: 36px;
+    background: var(--bg-subbar);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    padding: 4px 10px;
+    gap: 8px;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 4;
+    overflow-x: auto;
+  }
+  .subbar::-webkit-scrollbar { height: 0; }
+  .tool-group { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; flex-shrink: 0; }
+  .tool-btn {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background .12s, border-color .12s, color .12s;
+  }
+  .tool-btn:hover:not(:disabled) {
+    color: var(--text-strong);
+    border-color: var(--border-hover);
+    background: var(--bg-hover);
+  }
+  .tool-btn.active {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  .tool-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .swatch { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
+
+  .viewport {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+    background-color: var(--bg-viewport);
+  }
+  .viewport.bg-checker {
+    background-image:
+      linear-gradient(45deg, var(--checker-a) 25%, transparent 25%),
+      linear-gradient(-45deg, var(--checker-a) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, var(--checker-a) 75%),
+      linear-gradient(-45deg, transparent 75%, var(--checker-a) 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    background-color: var(--checker-b);
+  }
+  .viewport.bg-light { background: #e8ecf2; }
+  .viewport.bg-dark { background: #0b0d11; }
+
+  .canvas-stage {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .artboard {
+    position: absolute;
+    box-shadow: var(--artboard-shadow);
+    outline: var(--artboard-outline);
+    pointer-events: none;
+  }
+  .orig-img {
+    position: absolute;
+    pointer-events: none;
+    image-rendering: pixelated;
+  }
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .svg-layer svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    shape-rendering: geometricPrecision;
+  }
+  .overlay-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  /* 线框模式样式 */
+  .wireframe-mode svg path,
+  .wireframe-mode svg circle,
+  .wireframe-mode svg rect {
+    fill: var(--wireframe-fill) !important;
+    stroke: var(--wireframe-stroke) !important;
+    stroke-width: 0.75px !important;
+    vector-effect: non-scaling-stroke;
+  }
+  .wireframe-mode svg #Layer_Halftone_Dots *,
+  .wireframe-mode svg #Layer_Halftone_Holes * {
+    stroke: #10b981 !important;
+  }
+  .wireframe-mode svg #Layer_Texture_Grid * {
+    stroke: #f59e0b !important;
+  }
+
+  /* 分屏滑块 */
+  .split-handle {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 2px;
+    background: var(--accent);
+    cursor: ew-resize;
+    z-index: 20;
+    display: none;
+  }
+  .split-knob {
+    position: absolute;
+    top: 50%; left: -13px;
+    width: 28px; height: 28px;
+    border-radius: 4px;
+    background: var(--accent);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 空白拖放引导 */
+  .drop-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--text-dim);
+    pointer-events: auto;
+  }
+  .drop-box {
+    border: 1.5px dashed var(--drop-border);
+    background: var(--bg-drop);
+    border-radius: 8px;
+    padding: 32px 48px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .drop-box:hover, .drop-box.dragover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--text-strong);
+  }
+  .drop-logo { width: 44px; height: 44px; margin-bottom: 14px; display: block; }
+  .drop-title { font-size: 15.5px; font-weight: 600; color: var(--text-strong); margin-bottom: 6px; }
+  .drop-sub { font-size: 12.5px; color: var(--text-dim); }
+
+  /* 加载提示 */
+  .loading-badge {
+    position: absolute;
+    top: 10px; right: 12px;
+    background: var(--bg-loading);
+    border: 1px solid var(--accent-border);
+    color: var(--loading-text);
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    display: none;
+    z-index: 30;
+  }
+  .vosr2-progress-card {
+    position: absolute;
+    top: 10px; right: 12px;
+    width: 286px;
+    background: var(--bg-panel);
+    border: 1px solid var(--accent-border);
+    border-radius: 5px;
+    padding: 9px 11px;
+    display: none;
+    flex-direction: column;
+    gap: 7px;
+    z-index: 32;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+  }
+  .vosr2-progress-card.show { display: flex; }
+  .v2p-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-strong);
+    font-variant-numeric: tabular-nums;
+  }
+  .v2p-pct { color: var(--accent-text); }
+  .v2p-steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+  .v2p-step {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 4px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .v2p-step.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  .v2p-step.done {
+    border-color: rgba(16, 185, 129, 0.4);
+    background: rgba(16, 185, 129, 0.08);
+    color: var(--success);
+  }
+  .v2p-track {
+    width: 100%;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .v2p-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width .18s ease;
+  }
+  .v2p-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .v2p-detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 右侧图层与遥测面板 */
+  .rightbar {
+    width: 274px;
+    background: var(--bg-panel);
+    border-left: 1px solid var(--border);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .stat-box {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 8px;
+  }
+  .stat-label { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+  .stat-num {
+    font-variant-numeric: tabular-nums;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-strong);
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+  .region-tag {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    margin-bottom: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .region-del {
+    background: none; border: none; color: var(--red); cursor: pointer; font-size: 13px;
+  }
+
+  /* 弹窗 — 扁平工业风 */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 9, 14, 0.62);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    width: 600px;
+    max-width: 92vw;
+    max-height: 82vh;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-hover);
+    border-radius: 8px;
+    box-shadow: var(--panel-shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-header {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+    font-size: 13.5px;
+    color: var(--text-strong);
+  }
+  .modal-body {
+    padding: 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 12.5px;
+  }
+  .modal-footer {
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .batch-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .batch-path {
+    flex: 1;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 9px;
+    font-size: 12px;
+    color: var(--text-dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .batch-list {
+    max-height: 250px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg-card);
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .batch-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 4px;
+    border-bottom: 1px solid var(--border);
+    font-variant-numeric: tabular-nums;
+  }
+  .batch-item:last-child { border-bottom: none; }
+
+  /* AI 超分双引擎配置与下载器 */
+  .ai-engine-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .ai-engine-tab {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    text-align: left;
+    padding: 9px 11px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-main);
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .ai-engine-tab:hover { border-color: var(--border-strong); }
+  .ai-engine-tab.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .ai-tab-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .ai-tab-sub {
+    font-size: 11px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ai-badge {
+    font-size: 10.5px;
+    font-weight: 500;
+    padding: 1px 6px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    background: var(--bg-panel);
+    white-space: nowrap;
+  }
+  .ai-badge.ready {
+    color: var(--success);
+    border-color: rgba(16, 185, 129, 0.35);
+    background: rgba(16, 185, 129, 0.08);
+  }
+  .ai-card {
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--bg-card);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .ai-row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ai-progress-box {
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--bg-card);
+    padding: 9px 11px;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ai-progress-box.show { display: flex; }
+  .ai-progress-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .ai-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width .2s ease;
+  }
+
+  /* 非全屏 / 窄窗响应式适配 */
+  @media (max-width: 1380px) {
+    .brand-badge { display: none; }
+    .sidebar { width: 282px; padding: 8px; }
+    .topbar { padding: 0 10px; gap: 6px; }
+    .btn { padding: 4px 8px; font-size: 11.5px; }
+    .view-tab { padding: 4px 8px; font-size: 11.5px; }
+    .tool-btn { padding: 3px 6px; font-size: 11px; }
+  }
+  @media (max-width: 1180px) {
+    .status-pill, .brand-sep, .brand-cn { display: none; }
+    .sidebar { width: 266px; }
+  }
+
+  /* 底部状态栏 */
+  .statusbar {
+    height: 26px;
+    background: var(--bg-statusbar);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 12px;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+  #statusHint {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #zoomLabel {
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    color: var(--text-main);
+  }
+</style>
+<link rel="stylesheet" href="/editor.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <svg class="brand-logo" viewBox="0 0 64 64" fill="none" aria-label="Vectra Logo">
+      <rect x="2" y="2" width="60" height="60" rx="14" fill="#2563EB"/>
+      <line x1="17" y1="16" x2="47" y2="16" stroke="#93C5FD" stroke-width="2.4" stroke-linecap="round"/>
+      <rect x="12" y="13" width="6.2" height="6.2" rx="1.4" fill="#FFFFFF"/>
+      <rect x="45.8" y="13" width="6.2" height="6.2" rx="1.4" fill="#FFFFFF"/>
+      <circle cx="32" cy="16" r="3.6" fill="#2563EB" stroke="#FFFFFF" stroke-width="2.4"/>
+      <path d="M14.5 23.5H23.8L32 41.8V53L14.5 23.5Z" fill="#FFFFFF"/>
+      <path d="M49.5 23.5H40.2L32 41.8V53L49.5 23.5Z" fill="#DBEAFE"/>
+    </svg>
+    <span class="brand-name">Vectra</span>
+    <span class="brand-sep" aria-hidden="true"></span>
+    <span class="brand-cn">拓径</span>
+    <span class="brand-badge">v1.0</span>
+    <span class="status-pill" id="engineStatus"><span class="dot-live offline" id="statusDot"></span><span id="statusText">初始化引擎...</span></span>
+  </div>
+
+  <div class="view-tabs" id="viewTabs">
+    <button class="view-tab active" data-view="vector">纯矢量</button>
+    <button class="view-tab" data-view="overlay">叠图校验</button>
+    <button class="view-tab" data-view="wireframe">线框锚点</button>
+    <button class="view-tab" data-view="split">分屏对比</button>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="btnTheme" title="切换亮色 / 暗色主题">
+      <svg class="btn-icon" id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
+      <span id="themeLabel">亮色</span>
+    </button>
+    <button class="btn" id="btnBatch" title="多核并发批量导出多张图片为 SVG">批量</button>
+    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" hidden>
+    <button class="btn" id="btnUpload">打开</button>
+    <button class="btn btn-danger" id="btnClearArtboard" title="清空画板矢量或新建空白画板">清空</button>
+    <button class="btn" id="btnCopySvg" disabled>复制</button>
+    <button class="btn btn-primary" id="btnExportSvg" disabled>导出 SVG</button>
+    <button class="btn btn-ai" id="btnExportAi" disabled title="导出 Adobe Illustrator 分层 .ai 文件">导出 .ai</button>
+  </div>
+</div>
+
+<div class="workspace">
+  <!-- 左侧参数栏 -->
+  <aside class="sidebar">
+    <div class="card">
+      <div class="card-title">
+        <span class="card-heading">策略引擎</span>
+        <div class="preset-actions">
+          <button class="tool-btn" id="btnSavePreset" style="padding:2px 7px;font-size:11px;" title="将当前多策略组合与参数保存为自定义方案">+ 保存</button>
+          <span class="preset-badge" id="activePresetBadge">通用自适应</span>
+        </div>
+      </div>
+
+      <label class="check-row" style="margin-bottom:5px;" title="开启后引擎按每个独立轮廓的特征（几何圆弧/设计圆角/书法枯笔/低清细线/半调/做旧）自动分流拟合，同图多风格并存">
+        <span><b>逐轮廓智能分流</b></span>
+        <input type="checkbox" id="p_auto_strategy" checked>
+      </label>
+
+      <div class="strat-matrix" id="stratMatrix" title="6 项算法模块可任意多选叠加">
+        <button type="button" class="strat-chip on" data-strat="strat_precision_arc" title="0°/45°/90° 硬几何吸附 + >180° 同心大圆弧拟合">
+          <span class="strat-dot"></span><span>几何与圆弧</span>
+        </button>
+        <button type="button" class="strat-chip on" data-strat="strat_rounded_fillet" title="自动识别设计圆角并锁定 G1 相切圆弧，避免坍缩为尖角">
+          <span class="strat-dot"></span><span>圆角保护</span>
+        </button>
+        <button type="button" class="strat-chip on" data-strat="strat_organic_brush" title="逐轮廓识别书法枯笔/飞白/泼墨并切换高保真曲线拟合">
+          <span class="strat-dot"></span><span>枯笔与有机</span>
+        </button>
+        <button type="button" class="strat-chip on" data-strat="strat_hairline_boost" title="低清细线/发丝旋纹亚像素脊线增强，防止断线">
+          <span class="strat-dot"></span><span>细线防断</span>
+        </button>
+        <button type="button" class="strat-chip on" data-strat="enable_halftone" title="自动识别周期半调圆点、方形半调、反白凹四角星与边缘圆">
+          <span class="strat-dot"></span><span>矢量半调</span>
+        </button>
+        <button type="button" class="strat-chip on" data-strat="auto_grunge_ortho" title="基于 X/Y 全局网格相干度自动识别像素做旧纹理并输出 H/V 方格">
+          <span class="strat-dot"></span><span>正交方格</span>
+        </button>
+      </div>
+      <input type="checkbox" id="p_strat_precision_arc" checked hidden>
+      <input type="checkbox" id="p_strat_rounded_fillet" checked hidden>
+      <input type="checkbox" id="p_strat_organic_brush" checked hidden>
+      <input type="checkbox" id="p_strat_hairline_boost" checked hidden>
+
+      <div class="telemetry-strip" id="strategyTelemetry">导入图片后将显示自动触发的策略组合…</div>
+
+      <div class="card-sub-label">
+        <span>预设模板与自定义方案</span>
+      </div>
+      <div class="preset-grid" id="presetGrid"></div>
+      <div class="preset-desc" id="presetDesc">融合全部经验算法的统一策略：逐轮廓自动分流，同图内同时兼顾硬边几何/大圆弧、设计圆角、书法枯笔飞白、低清细线、半调点阵与像素做旧。</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="card-heading">1. 预处理与超采样</span></div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>提取通道</span></div>
+        <select id="p_alpha_mode">
+          <option value="auto">自动识别 (透明 / 明暗)</option>
+          <option value="alpha">仅 Alpha 透明通道</option>
+          <option value="luma">亮度灰度通道</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>超采样倍率</span></div>
+        <select id="p_upscale">
+          <option value="0">自动 (低清 4× / 中清 2× / 高清 1×)</option>
+          <option value="4">强制 4× (低清锐化)</option>
+          <option value="2">强制 2×</option>
+          <option value="1">1× 原生直通</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>二值化阈值</span><span class="ctrl-val" id="v_threshold">0.50</span></div>
+        <input type="range" id="p_threshold" min="0.10" max="0.90" step="0.01" value="0.50">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>SDF 锐化权重</span><span class="ctrl-val" id="v_sdf_blend">0.32</span></div>
+        <input type="range" id="p_sdf_blend" min="0" max="0.80" step="0.05" value="0.32">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-row" title="平滑高清像素锯齿的同时保留硬尖角"><span>尖角保护平滑</span><span class="ctrl-val" id="v_smooth_strength">0.42</span></div>
+        <input type="range" id="p_smooth_strength" min="0" max="1.00" step="0.05" value="0.42">
+      </div>
+      <label class="check-row" title="高分辨率大图自动按比例缩放拟合容差"><span>分辨率自适应容差</span><input type="checkbox" id="p_adaptive_scale" checked></label>
+      <label class="check-row" title="纯本地冲击滤波去雾锐化（0 依赖），压缩模糊过渡带并消除 JPG 压缩噪点"><span>低清冲击去糊</span><input type="checkbox" id="p_lowres_deblur"></label>
+      <label class="check-row"><span>反相前景 / 背景</span><input type="checkbox" id="p_invert"></label>
+      <div style="border-top:1px solid var(--border);margin-top:7px;padding-top:7px;">
+        <div class="check-row" style="margin-bottom:4px;">
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-width:0;overflow:hidden;" title="使用本机 Real-ESRGAN NCNN Vulkan 将低清图先 4× 超分锐化后再矢量化（自动缓存）">
+            <input type="checkbox" id="ai_enabled">
+            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">AI 超分预处理</span>
+          </label>
+          <button type="button" class="tool-btn" id="btnAiConfig" style="padding:1px 7px;font-size:11px;">配置</button>
+        </div>
+        <div id="aiMiniStatus" style="font-size:11px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;">正在检测本地超分引擎…</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="card-heading">2. 几何与锚点拟合</span></div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>结构紧约束 (px)</span><span class="ctrl-val" id="v_dp_eps">1.00</span></div>
+        <input type="range" id="p_dp_eps" min="0.20" max="2.20" step="0.05" value="1.00">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>直线偏差容忍 (px)</span><span class="ctrl-val" id="v_line_tol">0.80</span></div>
+        <input type="range" id="p_line_tol" min="0.20" max="1.80" step="0.05" value="0.80">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>微倒角锐化坍缩 (px)</span><span class="ctrl-val" id="v_bevel_max">5.0</span></div>
+        <input type="range" id="p_bevel_max" min="0" max="10.0" step="0.5" value="5.0">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>0°/45°/90° 角度吸附 (°)</span><span class="ctrl-val" id="v_angle_snap_deg">1.6</span></div>
+        <input type="range" id="p_angle_snap_deg" min="0" max="6" step="0.2" value="1.6">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>硬尖角锁定阈值 (°)</span><span class="ctrl-val" id="v_corner_angle_deg">34</span></div>
+        <input type="range" id="p_corner_angle_deg" min="15" max="80" step="1" value="34">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>曲线最大误差 (px)</span><span class="ctrl-val" id="v_curve_tol">0.58</span></div>
+        <input type="range" id="p_curve_tol" min="0.20" max="1.80" step="0.05" value="0.58">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="card-heading">3. 矢量半调识别</span></div>
+      <label class="check-row"><span>启用半调原语识别</span><input type="checkbox" id="p_enable_halftone" checked></label>
+      <label class="check-row"><span>识别方形 / 菱形半调</span><input type="checkbox" id="p_enable_square_halftone" checked></label>
+      <label class="check-row"><span>45°/0° 半调网格吸附</span><input type="checkbox" id="p_halftone_grid_snap" checked></label>
+      <label class="check-row" title="过滤孤立做旧斑点，防止误判为圆点"><span>点阵聚类防误判过滤</span><input type="checkbox" id="p_halftone_cluster_filter" checked></label>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>圆度识别阈值</span><span class="ctrl-val" id="v_circle_circularity">0.78</span></div>
+        <input type="range" id="p_circle_circularity" min="0.60" max="0.95" step="0.01" value="0.78">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>半调最大半径 (px)</span><span class="ctrl-val" id="v_halftone_max_r">18</span></div>
+        <input type="range" id="p_halftone_max_r" min="4" max="45" step="1" value="18">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>半调图元格式</span></div>
+        <select id="p_halftone_primitive">
+          <option value="native">原生 &lt;circle&gt; / &lt;rect&gt; 图元</option>
+          <option value="bezier4">4 锚点三次贝塞尔 &lt;path&gt;</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>反白孔洞输出</span></div>
+        <select id="p_hole_mode">
+          <option value="cutout" selected>真透明镂空 (零白块)</option>
+          <option value="layer">白色独立遮罩层</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="card-heading">4. 纹理与噪点处理</span></div>
+      <label class="check-row" title="检测像素级做旧侵蚀纹并转为正交 H/V 方格"><span>像素做旧转正交方格</span><input type="checkbox" id="p_auto_grunge_ortho" checked></label>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>细碎纹理重构</span></div>
+        <select id="p_texture_mode">
+          <option value="ortho_grid">正交像素方格 (纯 H/V 指令)</option>
+          <option value="micro_square">统一微型方形半调</option>
+          <option value="micro_circle">统一微型圆形半调</option>
+          <option value="preserve">保留常规曲线轮廓</option>
+          <option value="drop">清理细碎噪点</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>斑点面积上限 (px²)</span><span class="ctrl-val" id="v_texture_area_max">28</span></div>
+        <input type="range" id="p_texture_area_max" min="4" max="120" step="2" value="28">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>正交方格步长 (px)</span><span class="ctrl-val" id="v_grid_step">2.0</span></div>
+        <input type="range" id="p_grid_step" min="0.75" max="4.0" step="0.25" value="2.0">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="card-heading">5. 校验与配色</span></div>
+      <div class="ctrl">
+        <div class="ctrl-row"><span>叠图不透明度</span><span class="ctrl-val" id="v_overlay_alpha">0.65</span></div>
+        <input type="range" id="ui_overlay_alpha" min="0.1" max="1.0" step="0.05" value="0.65">
+      </div>
+      <div class="ctrl" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div>
+          <div class="ctrl-row"><span>导出主色</span></div>
+          <input type="color" id="p_fg_color" value="#000000">
+        </div>
+        <div>
+          <div class="ctrl-row"><span>叠图高亮色</span></div>
+          <input type="color" id="ui_overlay_tint" value="#ff2e63">
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 左侧 Illustrator 风格垂直编辑工具条 -->
+  <nav class="toolbelt" id="toolbelt" aria-label="矢量编辑工具条">
+    <button class="tb-btn" data-tool="select" title="选择与变换工具 (V) — 移动/缩放/多选对象">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-6.2 1.6L10.5 20 5 3z"/></svg>
+      <span class="tb-key">V</span>
+    </button>
+    <button class="tb-btn" data-tool="anchor" title="智能锚点与贝塞尔精修 (A) — 直接拖拽曲线变形/双击加点/编辑手柄">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4l13 8-5.8 1.5L9.8 19 5 4z"/><circle cx="17.5" cy="17.5" r="2.2" fill="currentColor"/></svg>
+      <span class="tb-key">A</span>
+    </button>
+    <button class="tb-btn" data-tool="pen" title="智能曲率/贝塞尔钢笔工具 (P)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+      <span class="tb-key">P</span>
+    </button>
+    <button class="tb-btn" data-tool="rect" title="矩形工具 (R) — 绘制可编辑 4 锚点矩形">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="14" rx="1.5"/></svg>
+      <span class="tb-key">R</span>
+    </button>
+    <button class="tb-btn" data-tool="ellipse" title="椭圆工具 (E) — 绘制精准 4 锚点贝塞尔圆/椭圆">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="8" ry="6.5"/></svg>
+      <span class="tb-key">E</span>
+    </button>
+    <button class="tb-btn" data-tool="text" title="本机字体文字工具 (T) — 支持全部 Windows 已装字体与一键转曲">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M12 6v13M8 19h8"/></svg>
+      <span class="tb-key">T</span>
+    </button>
+    <button class="tb-btn active" data-tool="pan" title="抓手平移画布 (H) — 任何工具按住空格也可平移">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+      <span class="tb-key">H</span>
+    </button>
+
+    <div class="tb-sep" title="自动矢量化局部区域覆写笔刷（同图可自由混涂多种局部策略）"></div>
+    <button class="tb-btn" data-tool="geometry" title="框选区域·强制硬边几何/圆弧">
+      <span class="tb-swatch" style="background:#3b82f6"></span>
+    </button>
+    <button class="tb-btn" data-tool="organic_brush" title="框选区域·强制书法枯笔/有机高保真">
+      <span class="tb-swatch" style="background:#ec4899"></span>
+    </button>
+    <button class="tb-btn" data-tool="circle_halftone" title="框选区域·强制圆形半调">
+      <span class="tb-swatch" style="background:#10b981;border-radius:50%"></span>
+    </button>
+    <button class="tb-btn" data-tool="square_halftone" title="框选区域·强制方形半调">
+      <span class="tb-swatch" style="background:#a855f7"></span>
+    </button>
+    <button class="tb-btn" data-tool="ortho_grid" title="框选区域·强制正交方格">
+      <span class="tb-swatch" style="background:#f59e0b"></span>
+    </button>
+  </nav>
+
+  <!-- 中央交互画布 -->
+  <main class="stage-wrap">
+    <div class="subbar">
+      <div class="tool-group">
+        <button class="tool-btn" id="btnUndo" title="撤销 (Ctrl+Z)" disabled>↶ 撤销</button>
+        <button class="tool-btn" id="btnRedo" title="重做 (Ctrl+Shift+Z)" disabled>↷ 重做</button>
+        <div class="pen-mode-pill" id="penModePill">
+          <span style="font-size:11px;color:var(--accent-text);font-weight:600;">钢笔:</span>
+          <button class="tool-btn active" data-pen-mode="smart" title="点击自动拟合顺滑曲线，Shift+点放尖角">智能曲率</button>
+          <button class="tool-btn" data-pen-mode="classic" title="点击放尖角，拖拽拉手柄，单击末点收回手柄">经典增强</button>
+          <button class="tool-btn" id="btnPenClose">闭合路径</button>
+          <button class="tool-btn" id="btnPenFinish">完成</button>
+        </div>
+      </div>
+      <div class="tool-group">
+        <button class="tool-btn active" id="btnSnap" title="锚点 / 标尺参考线 / 画板与对象边缘智能吸附">吸附: 开</button>
+        <button class="tool-btn active" id="btnRulers" title="显示/隐藏动态标尺 (Ctrl+R)，从标尺拖入可拉出参考线">标尺</button>
+        <button class="tool-btn" id="btnClearGuides" title="清空所有标尺参考线">清参考线</button>
+        <button class="tool-btn" id="btnFit" title="适应画板 (Ctrl+0)">适应视图</button>
+        <button class="tool-btn active" data-bg="checker">棋盘底</button>
+        <button class="tool-btn" data-bg="light">浅灰底</button>
+        <button class="tool-btn" data-bg="dark">深黑底</button>
+      </div>
+    </div>
+
+    <div class="viewport-grid" id="viewportGrid">
+      <div class="ruler-corner" id="rulerCorner" title="切换标尺显示 (Ctrl+R)">px</div>
+      <canvas class="ruler-top" id="rulerTop" title="向下拖拽拉出水平参考线"></canvas>
+      <canvas class="ruler-left" id="rulerLeft" title="向右拖拽拉出垂直参考线"></canvas>
+
+      <div class="viewport bg-checker" id="viewport">
+        <div class="loading-badge" id="loadingBadge">矢量化计算中...</div>
+        <div class="vosr2-progress-card" id="vosr2ProgressCard">
+          <div class="v2p-head">
+            <span>VOSR 2.0 超分</span>
+            <span class="v2p-pct" id="v2ProgPct">0%</span>
+          </div>
+          <div class="v2p-steps">
+            <div class="v2p-step" id="v2StepEncode">1 编码</div>
+            <div class="v2p-step" id="v2StepInfer">2 推理</div>
+            <div class="v2p-step" id="v2StepDecode">3 解码</div>
+          </div>
+          <div class="v2p-track"><div class="v2p-fill" id="v2ProgBar"></div></div>
+          <div class="v2p-foot">
+            <span class="v2p-detail" id="v2ProgDetail">准备中…</span>
+            <span id="v2ProgElapsed">0.0s</span>
+          </div>
+        </div>
+
+        <div class="drop-empty" id="dropEmpty">
+          <div class="drop-box" id="dropBox">
+            <svg class="drop-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="60" height="60" rx="14" fill="#2563EB"/>
+              <line x1="17" y1="16" x2="47" y2="16" stroke="#93C5FD" stroke-width="2.4" stroke-linecap="round"/>
+              <rect x="12" y="13" width="6.2" height="6.2" rx="1.4" fill="#FFFFFF"/>
+              <rect x="45.8" y="13" width="6.2" height="6.2" rx="1.4" fill="#FFFFFF"/>
+              <circle cx="32" cy="16" r="3.6" fill="#2563EB" stroke="#FFFFFF" stroke-width="2.4"/>
+              <path d="M14.5 23.5H23.8L32 41.8V53L14.5 23.5Z" fill="#FFFFFF"/>
+              <path d="M49.5 23.5H40.2L32 41.8V53L49.5 23.5Z" fill="#DBEAFE"/>
+            </svg>
+            <div class="drop-title">拖入图片或点击选择</div>
+            <div class="drop-sub">支持 PNG / JPG / WebP 与 <b>Ctrl + V</b> 粘贴截图，转换后可直接编辑路径与图层</div>
+            <div class="drop-actions">
+              <button class="btn btn-primary" id="btnNewBlankEmpty" type="button">+ 新建空白画板 (1024×1024)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="canvas-stage" id="canvasTransform" style="display:none;">
+          <div class="artboard" id="artboard"></div>
+          <img id="origImg" class="orig-img" alt="original">
+          <div class="svg-layer" id="svgContainer"></div>
+          <canvas id="overlayCanvas" class="overlay-canvas"></canvas>
+          <div class="split-handle" id="splitHandle"><div class="split-knob">⇄</div></div>
+        </div>
+
+        <!-- 选中锚点时的悬浮快捷精修条 -->
+        <div class="node-quick-bar" id="nodeQuickBar">
+          <span class="node-coord" id="nodeCoordLabel">锚点</span>
+          <button class="tool-btn" id="btnNodeCorner" title="转为硬尖角（收回控制柄）">尖角</button>
+          <button class="tool-btn" id="btnNodeSmooth" title="转为对称平滑贝塞尔">对称平滑</button>
+          <button class="tool-btn" id="btnNodeAsym" title="断开双柄对称约束（独立调整两侧曲率）">独立双柄</button>
+          <button class="tool-btn" id="btnNodeAdd" title="在当前锚点后方线段中点精确插入锚点">+ 加点</button>
+          <button class="tool-btn" id="btnNodeStraight" title="拉直相邻曲线段">拉直段</button>
+          <button class="tool-btn" id="btnNodeClose" title="切换路径闭合/开放">闭合/断开</button>
+          <button class="tool-btn" id="btnNodeDel" style="color:#f87171;" title="删除选中锚点 (Delete)">删点</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 右侧属性、字体、图层与遥测面板 -->
+  <aside class="rightbar">
+    <!-- 1. 布尔运算 & 选中对象样式 -->
+    <div class="card">
+      <div class="card-title">
+        <span class="card-heading">属性与布尔</span>
+        <span style="font-size:11px;color:var(--accent-text);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px;" id="selSummary">未选中</span>
+      </div>
+      <div class="prop-grid">
+        <div>
+          <div class="ctrl-row"><span>填充色</span><label style="font-size:11px;display:flex;align-items:center;gap:3px;cursor:pointer;"><input type="checkbox" id="propNoFill">无</label></div>
+          <div class="prop-inline"><input type="color" id="propFillColor" value="#000000"></div>
+        </div>
+        <div>
+          <div class="ctrl-row"><span>描边色</span><label style="font-size:11px;display:flex;align-items:center;gap:3px;cursor:pointer;"><input type="checkbox" id="propNoStroke" checked>无</label></div>
+          <div class="prop-inline">
+            <input type="color" id="propStrokeColor" value="#2563eb">
+            <input type="number" id="propStrokeWidth" min="0" max="60" step="0.5" value="0" title="描边粗细 (px)">
+          </div>
+        </div>
+      </div>
+      <div class="ctrl" style="margin-bottom:8px;">
+        <div class="ctrl-row"><span>不透明度</span><span class="ctrl-val" id="v_propOpacity">100%</span></div>
+        <input type="range" id="propOpacity" min="0.05" max="1" step="0.05" value="1">
+      </div>
+      <div class="ctrl-row" style="margin-bottom:5px;"><span>路径查找器 (选中 ≥2 图形)</span></div>
+      <div class="bool-grid">
+        <button class="bool-btn" data-bool-op="unite" disabled title="合并所选图形为一个整体">
+          <svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="12" height="12" rx="1.5"/><rect x="9" y="9" width="12" height="12" rx="1.5"/></svg>并集
+        </button>
+        <button class="bool-btn" data-bool-op="subtract" disabled title="底层图形减去顶层图形">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="12" height="12" rx="1.5" fill="currentColor"/><rect x="9" y="9" width="12" height="12" rx="1.5" fill="var(--bg-panel)"/></svg>减去顶层
+        </button>
+        <button class="bool-btn" data-bool-op="intersect" disabled title="仅保留重叠相交区域">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="12" height="12" rx="1.5"/><rect x="9" y="9" width="12" height="12" rx="1.5"/><rect x="9" y="9" width="6" height="6" fill="currentColor"/></svg>交集
+        </button>
+        <button class="bool-btn" data-bool-op="exclude" disabled title="镂空重叠区域保留其余部分">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M3 3h12v6h6v12H9v-6H3V3zm6 6v6h6V9H9z"/></svg>差集
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. 本机已有字体文字工具 -->
+    <div class="card" id="textToolCard">
+      <div class="card-title">
+        <span class="card-heading">系统字体 (T)</span>
+        <span class="preset-badge" id="fontCountBadge">读取中…</span>
+      </div>
+      <div class="ctrl">
+        <textarea class="text-input" id="txtContent" placeholder="输入文字内容（支持多行）">VECTRA</textarea>
+      </div>
+      <div class="ctrl">
+        <input type="text" class="text-input" id="txtFontSearch" placeholder="搜索字体（如 MiSans / 微软雅黑）" style="margin-bottom:5px;">
+        <select id="txtFontFamily"><option value="Microsoft YaHei">微软雅黑 (Microsoft YaHei)</option></select>
+      </div>
+      <div class="prop-grid">
+        <div>
+          <div class="ctrl-row"><span>字号 (px)</span></div>
+          <input type="number" class="text-input" id="txtFontSize" min="8" max="600" value="72">
+        </div>
+        <div>
+          <div class="ctrl-row"><span>字距 (px)</span></div>
+          <input type="number" class="text-input" id="txtTracking" min="-20" max="100" step="0.5" value="0">
+        </div>
+      </div>
+      <div class="prop-inline" style="justify-content:space-between;margin-bottom:8px;">
+        <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="txtBold"><b>粗体</b></label>
+        <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="txtItalic"><i>斜体</i></label>
+        <div class="prop-inline" style="gap:5px;">
+          <span style="font-size:11.5px;color:var(--text-dim);">颜色</span>
+          <input type="color" id="txtColor" value="#000000">
+        </div>
+        <input type="hidden" id="txtLineHeight" value="1.25">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+        <button class="btn" id="btnInsertTextCenter" style="justify-content:center;">+ 放入画板</button>
+        <button class="btn btn-primary" id="btnOutlineText" style="justify-content:center;" disabled title="将选中文字转为可编辑贝塞尔路径">文字转曲</button>
+      </div>
+    </div>
+
+    <!-- 3. 图层管理 -->
+    <div class="card">
+      <div class="card-title">
+        <span class="card-heading">图层管理</span>
+        <button class="tool-btn" id="btnAddLayer" style="padding:2px 7px;font-size:11px;">+ 新建层</button>
+      </div>
+      <label class="check-row" style="margin-bottom:7px;">
+        <span>重算时保留手工图层</span>
+        <input type="checkbox" id="chkPreserveManual" checked>
+      </label>
+      <div id="layerList"></div>
+    </div>
+
+    <!-- 4. 精度遥测 -->
+    <div class="card">
+      <div class="card-title"><span class="card-heading">精度遥测</span></div>
+      <div class="stat-grid">
+        <div class="stat-box"><div class="stat-label">总锚点数</div><div class="stat-num" id="s_anchors">—</div></div>
+        <div class="stat-box"><div class="stat-label">SVG 体积</div><div class="stat-num" id="s_kb">—</div></div>
+        <div class="stat-box"><div class="stat-label">4 锚点圆</div><div class="stat-num" style="color:var(--green)" id="s_circles">—</div></div>
+        <div class="stat-box"><div class="stat-label">4 锚点方</div><div class="stat-num" style="color:var(--purple)" id="s_squares">—</div></div>
+        <div class="stat-box"><div class="stat-label">锁定直线</div><div class="stat-num" style="color:var(--blue-stat)" id="s_lines">—</div></div>
+        <div class="stat-box"><div class="stat-label">贝塞尔段</div><div class="stat-num" style="color:var(--cyan)" id="s_curves">—</div></div>
+      </div>
+      <div style="margin-top:8px;font-size:11.5px;color:var(--text-dim);line-height:1.55;font-variant-numeric:tabular-nums;" id="s_meta">
+        等待导入图片或新建空白画板…
+      </div>
+    </div>
+
+    <!-- 5. 区域覆写 -->
+    <div class="card">
+      <div class="card-title">
+        <span class="card-heading">区域覆写</span>
+        <button class="tool-btn" id="btnClearRegions" style="padding:2px 7px;font-size:11px;">清空</button>
+      </div>
+      <div id="regionList" style="font-size:11.5px;color:var(--text-dim);line-height:1.5;">尚未框选区域（在左侧工具条底部切换区域覆写笔刷后在画布拖拽）</div>
+    </div>
+  </aside>
+</div>
+
+<div class="statusbar">
+  <span id="statusHint">提示：滚轮缩放画布，按住左键拖拽平移；切换「叠图校验」可直观检查 0.5px 级贴合度。</span>
+  <span id="zoomLabel">缩放: 100%</span>
+</div>
+
+<!-- 批量多核处理弹窗 -->
+<div class="modal-backdrop" id="batchModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>批量多核矢量化导出（Rayon 并行）</span>
+      <button class="tool-btn" id="btnCloseBatch">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div style="color:var(--text-dim);">将使用当前左侧已选预设与全部参数，一次性将多张 PNG 并行转换为 4 图层真透明 SVG。</div>
+      <div class="batch-row">
+        <button class="btn" id="btnBatchPickFiles">选择图片 (多选)</button>
+        <div class="batch-path" id="batchFilesInfo">尚未选择图片</div>
+      </div>
+      <div class="batch-row">
+        <button class="btn" id="btnBatchPickOut">选择输出文件夹</button>
+        <div class="batch-path" id="batchOutInfo">尚未选择输出目录</div>
+      </div>
+      <div class="batch-list" id="batchResultList" style="color:var(--text-dim);">
+        选择图片与输出目录后，点击右下角「开始批量导出」即可全核心并发处理。
+      </div>
+    </div>
+    <div class="modal-footer">
+      <span id="batchSummary" style="font-size:12px;color:var(--text-dim);">就绪</span>
+      <button class="btn btn-primary" id="btnBatchRun" disabled>开始批量导出</button>
+    </div>
+  </div>
+</div>
+
+<!-- 清除画板 / 新建空白画板弹窗 -->
+<div class="modal-backdrop" id="clearModal">
+  <div class="modal-box" style="width:460px;">
+    <div class="modal-header">
+      <span>清除画板 / 新建空白画板</span>
+      <button class="tool-btn" id="btnCloseClearModal">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div style="color:var(--text-dim);line-height:1.5;">
+        可选择仅清除当前矢量路径（保留参考底图以便叠图重绘），或彻底清空画板，也可直接创建指定尺寸的空白矢量画板。
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+        <button class="btn" id="btnClearVectorsOnly" style="justify-content:center;padding:9px;">仅清空矢量图形（保留参考底图 · 可 Ctrl+Z 撤销）</button>
+        <button class="btn btn-danger" id="btnClearAll" style="justify-content:center;padding:9px;">彻底清空画板（清空全部矢量、底图与参考线）</button>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:10px;margin-top:4px;">
+        <div style="font-weight:600;margin-bottom:6px;">或新建空白画板尺寸 (px)</div>
+        <div class="batch-row">
+          <input type="number" class="text-input" id="blankW" value="1024" min="64" max="8192" placeholder="宽度">
+          <span style="color:var(--text-dim);">×</span>
+          <input type="number" class="text-input" id="blankH" value="1024" min="64" max="8192" placeholder="高度">
+          <button class="btn btn-primary" id="btnNewBlankFromModal">新建画板</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AI 超分预处理配置弹窗（双引擎 + 内置下载器） -->
+<div class="modal-backdrop" id="aiUpscaleModal">
+  <div class="modal-box" style="width:590px;">
+    <div class="modal-header">
+      <span>AI 超分预处理与模型下载</span>
+      <button class="tool-btn" id="btnCloseAiModal">关闭</button>
+    </div>
+    <div class="modal-body" style="gap:11px;">
+      <div style="color:var(--text-dim);line-height:1.5;font-size:12px;">
+        主程序保持轻量化不内置模型，支持一键在线下载或自动挂接本机已有模型；精选仅保留以下 2 款最适合徽标矢量化的模型，结果自动缓存，微调参数零重复耗时。
+      </div>
+
+      <!-- 2 选 1 引擎选项卡 -->
+      <div class="ai-engine-tabs">
+        <button type="button" class="ai-engine-tab active" id="tabEngRealEsrgan" data-engine="realesrgan_anime">
+          <div class="ai-tab-head">
+            <span>Real-ESRGAN Anime 4×</span>
+            <span class="ai-badge" id="badgeRealEsrgan">未安装</span>
+          </div>
+          <div class="ai-tab-sub">轻量高速 (~1.8s) · 通用 Vulkan 显卡 · 45 MB</div>
+        </button>
+        <button type="button" class="ai-engine-tab" id="tabEngVosr2" data-engine="vosr2">
+          <div class="ai-tab-head">
+            <span>VOSR 2.0 大模型</span>
+            <span class="ai-badge" id="badgeVosr2">未安装</span>
+          </div>
+          <div class="ai-tab-sub">语义精修 (极糊烂图) · 仅 N 卡 CUDA · 6.49 GB</div>
+        </button>
+      </div>
+
+      <!-- 面板 A：Real-ESRGAN Anime 4x -->
+      <div class="ai-card" id="panelRealEsrgan">
+        <div class="ai-row-between">
+          <span style="font-weight:600;font-size:12.5px;">Real-ESRGAN Anime 4×（realesrgan-x4plus-anime）</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <select id="dlMirrorRealEsrgan" style="width:auto;padding:3px 6px;font-size:11.5px;">
+              <option value="cn" selected>国内加速镜像</option>
+              <option value="global">GitHub 官方源</option>
+            </select>
+            <button type="button" class="btn btn-primary" id="btnDlRealEsrgan" style="padding:4px 10px;font-size:11.5px;">一键下载</button>
+          </div>
+        </div>
+        <div class="batch-row">
+          <button type="button" class="btn" id="btnAiPickExe" style="padding:4px 9px;font-size:11.5px;">指定程序</button>
+          <button type="button" class="btn" id="btnAiAutoDetect" style="padding:4px 9px;font-size:11.5px;">自动检测</button>
+          <div class="batch-path" id="aiExePathInfo">尚未安装或配置</div>
+        </div>
+      </div>
+
+      <!-- 面板 B：VOSR 2.0 (AlphaKeep / CUDA) -->
+      <div class="ai-card" id="panelVosr2" style="display:none;">
+        <div class="ai-row-between">
+          <span style="font-weight:600;font-size:12.5px;">① 模型权重（5 文件 · 6.49 GB，支持断点续传）</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <select id="dlMirrorVosr2" style="width:auto;padding:3px 6px;font-size:11.5px;">
+              <option value="modelscope" selected>ModelScope 国内</option>
+              <option value="hf">HuggingFace 全球</option>
+            </select>
+            <button type="button" class="btn btn-primary" id="btnDlVosr2Weights" style="padding:4px 10px;font-size:11.5px;">一键下载权重</button>
+          </div>
+        </div>
+        <div class="batch-row">
+          <button type="button" class="btn" id="btnPickVosr2Root" style="padding:4px 9px;font-size:11.5px;">指定目录</button>
+          <button type="button" class="btn" id="btnVosr2AutoDetect" style="padding:4px 9px;font-size:11.5px;">自动检测</button>
+          <div class="batch-path" id="vosr2WeightsPathInfo">尚未安装（兼容 AlphaKeep / AlphaKeep-便携版 目录）</div>
+        </div>
+        <div style="height:1px;background:var(--border);"></div>
+        <div class="ai-row-between">
+          <span style="font-weight:600;font-size:12.5px;">② Python + PyTorch CUDA 运行环境</span>
+          <button type="button" class="btn" id="btnDlVosr2Runtime" style="padding:4px 10px;font-size:11.5px;">一键部署环境</button>
+        </div>
+        <div class="batch-path" id="vosr2PythonInfo">未检测到 PyTorch CUDA 环境</div>
+        <div class="ai-row-between" style="padding-top:2px;">
+          <label class="chk-row" style="margin:0;gap:6px;font-size:12px;">
+            <input type="checkbox" id="vosr2KeepLoaded">
+            <span>模型常驻显存（连续处理免重载）</span>
+          </label>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <select id="vosr2LowVramSelect" style="width:auto;padding:3px 6px;font-size:11.5px;">
+              <option value="auto" selected>显存分块：自动</option>
+              <option value="low">低显存 (≤6GB)</option>
+              <option value="high">高显存 (≥12GB)</option>
+            </select>
+            <button type="button" class="btn" id="btnUnloadVosr2" style="padding:3px 8px;font-size:11.5px;">释放显存</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 实时下载进度面板 -->
+      <div class="ai-progress-box" id="aiDownloadBox">
+        <div class="ai-row-between">
+          <span id="aiDlStage" style="font-size:12px;font-weight:500;">准备下载...</span>
+          <button type="button" class="tool-btn" id="btnCancelDownload" style="padding:2px 8px;font-size:11px;">取消下载</button>
+        </div>
+        <div class="ai-progress-track">
+          <div class="ai-progress-fill" id="aiDlBar"></div>
+        </div>
+        <div class="ai-row-between" style="font-size:11px;color:var(--text-dim);font-variant-numeric:tabular-nums;">
+          <span id="aiDlFile" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</span>
+          <span id="aiDlMetrics" style="white-space:nowrap;">0%</span>
+        </div>
+      </div>
+
+      <!-- 通用存储路径与触发参数 -->
+      <div class="batch-row">
+        <span style="font-size:11.5px;color:var(--text-dim);white-space:nowrap;">下载存储目录</span>
+        <div class="batch-path" id="aiStorageDirInfo">—</div>
+        <button type="button" class="btn" id="btnPickAiStorage" style="padding:4px 9px;font-size:11.5px;">更改目录</button>
+      </div>
+      <div class="prop-grid" style="margin-bottom:0;">
+        <div>
+          <div class="ctrl-row"><span>超分倍率</span></div>
+          <select id="aiScaleSelect">
+            <option value="4" selected>4×（推荐）</option>
+            <option value="2">2×</option>
+          </select>
+        </div>
+        <div>
+          <div class="ctrl-row"><span>自动触发阈值</span></div>
+          <select id="aiMaxDimSelect">
+            <option value="1024" selected>仅 ≤ 1024px 触发</option>
+            <option value="1600">仅 ≤ 1600px 触发</option>
+            <option value="0">始终触发</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <span id="aiModalHint" style="font-size:11.5px;color:var(--text-dim);">未检测</span>
+      <button class="btn btn-primary" id="btnSaveAiModal">应用并关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 保存自定义方案弹窗 -->
+<div class="modal-backdrop" id="savePresetModal">
+  <div class="modal-box" style="width:400px;">
+    <div class="modal-header">
+      <span>保存自定义策略方案</span>
+      <button class="tool-btn" id="btnCloseSavePreset">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div style="color:var(--text-dim);line-height:1.5;">将当前的 6 项策略开关与参数配置保存到本地模板列表：</div>
+      <input type="text" class="text-input" id="savePresetNameInput" maxlength="14" placeholder="输入方案名称（最多 14 字）">
+    </div>
+    <div class="modal-footer">
+      <button class="btn" id="btnCancelSavePreset">取消</button>
+      <button class="btn btn-primary" id="btnConfirmSavePreset">保存方案</button>
+    </div>
+  </div>
+</div>
+
+<script src="/vector_doc.js"></script>
+<script src="/rulers_snap.js"></script>
+<script src="/editor_tools.js"></script>
+<script>
+(() => {
+const state = {
+  file: null,
+  imageBase64: null,
+  imageBase64File: null,
+  sourceW: 0,
+  sourceH: 0,
+  docEpoch: 0,
+  fileName: "logo",
+  imgUrl: null,
+  imgW: 0,
+  imgH: 0,
+  svgRaw: "",
+  anchors: [],
+  viewMode: "vector",
+  tool: "pan",
+  regions: [],
+  scale: 1,
+  tx: 40,
+  ty: 40,
+  splitRatio: 0.5,
+  isPanning: false,
+  isDrawingRegion: false,
+  isDraggingSplit: false,
+  dragStart: { x: 0, y: 0 },
+  panStart: { tx: 0, ty: 0 },
+  draftRegion: null,
+  debounceTimer: null,
+  abortCtrl: null,
+  reqSeq: 0,
+  batchFiles: [],
+  batchOutDir: "",
+};
+
+const hasTauriBridge = () => Boolean(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke);
+const tauriInvoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+
+const REGION_COLORS = {
+  geometry: { stroke: "#3b82f6", fill: "rgba(59,130,246,0.16)", label: "硬边几何" },
+  organic_brush: { stroke: "#ec4899", fill: "rgba(236,72,153,0.18)", label: "枯笔有机" },
+  circle_halftone: { stroke: "#10b981", fill: "rgba(16,185,129,0.18)", label: "圆形半调" },
+  square_halftone: { stroke: "#a855f7", fill: "rgba(168,85,247,0.18)", label: "方形半调" },
+  ortho_grid: { stroke: "#f59e0b", fill: "rgba(245,158,11,0.18)", label: "正交方格" },
+};
+
+const $ = (id) => document.getElementById(id);
+const escHtml = (s) =>
+  String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+let editor = null;
+
+// 0. 亮色 / 暗色主题切换（持久化 localStorage）
+const SUN_PATHS = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+const MOON_PATHS = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+
+function applyTheme(theme) {
+  const next = theme === "light" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  try { localStorage.setItem("vc_theme", next); } catch {}
+  $("themeIcon").innerHTML = next === "light" ? MOON_PATHS : SUN_PATHS;
+  $("themeLabel").textContent = next === "light" ? "暗色" : "亮色";
+  if (editor) editor.drawOverlayAndRulers();
+}
+
+applyTheme(document.documentElement.getAttribute("data-theme") || "dark");
+$("btnTheme").onclick = () => {
+  const cur = document.documentElement.getAttribute("data-theme") || "dark";
+  applyTheme(cur === "light" ? "dark" : "light");
+};
+
+// 1. 引擎健康检查（Tauri 原生优先，兼容浏览器 HTTP 模式）
+async function checkHealth() {
+  try {
+    if (hasTauriBridge()) {
+      const d = await tauriInvoke("health_check");
+      if (d.status === "ok") {
+        $("statusDot").classList.remove("offline");
+        $("statusText").textContent = `${d.threads} 线程就绪`;
+      }
+      return;
+    }
+    const r = await fetch("/api/health");
+    const d = await r.json();
+    if (d.status === "ok") {
+      $("statusDot").classList.remove("offline");
+      $("statusText").textContent = `本地服务就绪`;
+    }
+  } catch {
+    $("statusDot").classList.add("offline");
+    $("statusText").textContent = "引擎离线";
+  }
+}
+checkHealth();
+
+// 2. 收集全部参数
+function collectParams() {
+  return {
+    auto_strategy: $("p_auto_strategy").checked,
+    strat_precision_arc: $("p_strat_precision_arc").checked,
+    strat_rounded_fillet: $("p_strat_rounded_fillet").checked,
+    strat_organic_brush: $("p_strat_organic_brush").checked,
+    strat_hairline_boost: $("p_strat_hairline_boost").checked,
+    alpha_mode: $("p_alpha_mode").value,
+    upscale: parseInt($("p_upscale").value, 10),
+    threshold: parseFloat($("p_threshold").value),
+    sdf_blend: parseFloat($("p_sdf_blend").value),
+    smooth_strength: parseFloat($("p_smooth_strength").value),
+    adaptive_scale: $("p_adaptive_scale").checked,
+    lowres_deblur: $("p_lowres_deblur").checked,
+    invert: $("p_invert").checked,
+    dp_eps: parseFloat($("p_dp_eps").value),
+    line_tol: parseFloat($("p_line_tol").value),
+    bevel_max: parseFloat($("p_bevel_max").value),
+    angle_snap_deg: parseFloat($("p_angle_snap_deg").value),
+    corner_angle_deg: parseFloat($("p_corner_angle_deg").value),
+    curve_tol: parseFloat($("p_curve_tol").value),
+    enable_halftone: $("p_enable_halftone").checked,
+    enable_square_halftone: $("p_enable_square_halftone").checked,
+    halftone_grid_snap: $("p_halftone_grid_snap").checked,
+    halftone_cluster_filter: $("p_halftone_cluster_filter").checked,
+    circle_circularity: parseFloat($("p_circle_circularity").value),
+    halftone_max_r: parseFloat($("p_halftone_max_r").value),
+    halftone_primitive: $("p_halftone_primitive").value,
+    hole_mode: $("p_hole_mode").value,
+    texture_mode: $("p_texture_mode").value,
+    auto_grunge_ortho: $("p_auto_grunge_ortho").checked,
+    texture_area_max: parseFloat($("p_texture_area_max").value),
+    grid_step: parseFloat($("p_grid_step").value),
+    fg_color: $("p_fg_color").value,
+    regions: state.regions,
+  };
+}
+
+// 2.5 双引擎 AI 超分预处理与模型下载管理（持久化 localStorage）
+const aiCfg = {
+  enabled: false,
+  engine: "realesrgan_anime", // "realesrgan_anime" | "vosr2"
+  storage_dir: "",
+  realesrgan_exe_path: "",
+  vosr2_root_dir: "",
+  vosr2_python_path: "",
+  vosr2_keep_loaded: false,
+  vosr2_low_vram: "auto",
+  scale: 4,
+  max_input_dim: 1024,
+  status: null,
+  detecting: true,
+};
+try {
+  const savedAi = JSON.parse(localStorage.getItem("vectra_ai_upscale") || "null");
+  if (savedAi && typeof savedAi === "object") {
+    if (typeof savedAi.enabled === "boolean") aiCfg.enabled = savedAi.enabled;
+    if (savedAi.engine === "vosr2" || savedAi.engine === "realesrgan_anime") aiCfg.engine = savedAi.engine;
+    if (typeof savedAi.storage_dir === "string") aiCfg.storage_dir = savedAi.storage_dir;
+    if (typeof savedAi.realesrgan_exe_path === "string") aiCfg.realesrgan_exe_path = savedAi.realesrgan_exe_path;
+    else if (typeof savedAi.exe_path === "string") aiCfg.realesrgan_exe_path = savedAi.exe_path;
+    if (typeof savedAi.vosr2_root_dir === "string") aiCfg.vosr2_root_dir = savedAi.vosr2_root_dir;
+    if (typeof savedAi.vosr2_python_path === "string") aiCfg.vosr2_python_path = savedAi.vosr2_python_path;
+    if (typeof savedAi.vosr2_keep_loaded === "boolean") aiCfg.vosr2_keep_loaded = savedAi.vosr2_keep_loaded;
+    if (["auto", "low", "high"].includes(savedAi.vosr2_low_vram)) aiCfg.vosr2_low_vram = savedAi.vosr2_low_vram;
+    if (savedAi.scale === 2 || savedAi.scale === 4) aiCfg.scale = savedAi.scale;
+    if (typeof savedAi.max_input_dim === "number") aiCfg.max_input_dim = savedAi.max_input_dim;
+  }
+} catch {}
+
+function saveAiCfg() {
+  try {
+    localStorage.setItem("vectra_ai_upscale", JSON.stringify({
+      enabled: aiCfg.enabled,
+      engine: aiCfg.engine,
+      storage_dir: aiCfg.storage_dir,
+      realesrgan_exe_path: aiCfg.realesrgan_exe_path,
+      vosr2_root_dir: aiCfg.vosr2_root_dir,
+      vosr2_python_path: aiCfg.vosr2_python_path,
+      vosr2_keep_loaded: aiCfg.vosr2_keep_loaded,
+      vosr2_low_vram: aiCfg.vosr2_low_vram,
+      scale: aiCfg.scale,
+      max_input_dim: aiCfg.max_input_dim,
+    }));
+  } catch {}
+}
+
+function isSelectedEngineReady() {
+  if (!aiCfg.status) return false;
+  return aiCfg.engine === "vosr2"
+    ? Boolean(aiCfg.status.vosr2 && aiCfg.status.vosr2.ready)
+    : Boolean(aiCfg.status.realesrgan && aiCfg.status.realesrgan.ready);
+}
+
+function collectAiUpscaleConfig() {
+  return {
+    enabled: Boolean(aiCfg.enabled && isSelectedEngineReady()),
+    engine: aiCfg.engine,
+    storage_dir: aiCfg.storage_dir || "",
+    realesrgan_exe_path: aiCfg.realesrgan_exe_path || "",
+    vosr2_root_dir: aiCfg.vosr2_root_dir || "",
+    vosr2_python_path: aiCfg.vosr2_python_path || "",
+    vosr2_keep_loaded: Boolean(aiCfg.vosr2_keep_loaded),
+    vosr2_low_vram: aiCfg.vosr2_low_vram || "auto",
+    scale: aiCfg.scale === 2 ? 2 : 4,
+    max_input_dim: Number.isFinite(aiCfg.max_input_dim) ? aiCfg.max_input_dim : 1024,
+  };
+}
+
+function fmtBytes(n) {
+  if (!Number.isFinite(n) || n <= 0) return "0 B";
+  if (n >= 1024 ** 3) return `${(n / (1024 ** 3)).toFixed(2)} GB`;
+  if (n >= 1024 ** 2) return `${(n / (1024 ** 2)).toFixed(1)} MB`;
+  if (n >= 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${n} B`;
+}
+
+function syncAiUI() {
+  const st = aiCfg.status;
+  const esrReady = Boolean(st?.realesrgan?.ready);
+  const v2Ready = Boolean(st?.vosr2?.ready);
+  const selReady = isSelectedEngineReady();
+
+  $("ai_enabled").checked = Boolean(aiCfg.enabled && selReady);
+  $("aiScaleSelect").value = String(aiCfg.scale);
+  $("aiMaxDimSelect").value = String(aiCfg.max_input_dim);
+  $("vosr2KeepLoaded").checked = Boolean(aiCfg.vosr2_keep_loaded);
+  $("vosr2LowVramSelect").value = aiCfg.vosr2_low_vram || "auto";
+
+  // Tab switch
+  $("tabEngRealEsrgan").classList.toggle("active", aiCfg.engine !== "vosr2");
+  $("tabEngVosr2").classList.toggle("active", aiCfg.engine === "vosr2");
+  $("panelRealEsrgan").style.display = aiCfg.engine === "vosr2" ? "none" : "flex";
+  $("panelVosr2").style.display = aiCfg.engine === "vosr2" ? "flex" : "none";
+
+  // Badges
+  const bEsr = $("badgeRealEsrgan");
+  bEsr.textContent = aiCfg.detecting && !st ? "检测中…" : (esrReady ? "已就绪" : "未安装");
+  bEsr.classList.toggle("ready", esrReady);
+  const bV2 = $("badgeVosr2");
+  bV2.textContent = aiCfg.detecting && !st ? "检测中…" : (v2Ready ? "已就绪" : (st?.vosr2?.weights_ready || st?.vosr2?.python_ready ? "缺组件" : "未安装"));
+  bV2.classList.toggle("ready", v2Ready);
+
+  // Real-ESRGAN details
+  if (esrReady) {
+    $("aiExePathInfo").textContent = `${st.realesrgan.exe_path} (${st.realesrgan.model_name})`;
+    $("aiExePathInfo").title = st.realesrgan.exe_path;
+    $("btnDlRealEsrgan").textContent = "重新下载";
+    $("btnDlRealEsrgan").classList.remove("btn-primary");
+  } else {
+    $("aiExePathInfo").textContent = st?.realesrgan?.exe_path
+      ? `缺少 Anime 4× 权重：${st.realesrgan.exe_path}`
+      : "尚未安装，点击右侧「一键下载」或指定本地程序";
+    $("aiExePathInfo").title = st?.realesrgan?.exe_path || "";
+    $("btnDlRealEsrgan").textContent = "一键下载";
+    $("btnDlRealEsrgan").classList.add("btn-primary");
+  }
+
+  // VOSR 2.0 details
+  if (st?.vosr2) {
+    const v2 = st.vosr2;
+    if (v2.weights_ready) {
+      $("vosr2WeightsPathInfo").textContent = `已就绪 · ${v2.models_dir}`;
+      $("vosr2WeightsPathInfo").title = v2.models_dir;
+      $("btnDlVosr2Weights").textContent = "校验/重下";
+      $("btnDlVosr2Weights").classList.remove("btn-primary");
+    } else {
+      const partTxt = v2.downloaded_bytes > 0
+        ? `已下载 ${fmtBytes(v2.downloaded_bytes)} / ${fmtBytes(v2.total_bytes)}（可断点续传）`
+        : `缺少 ${v2.missing_files.length} 个权重文件（共 6.49 GB）`;
+      $("vosr2WeightsPathInfo").textContent = partTxt;
+      $("vosr2WeightsPathInfo").title = v2.models_dir || "";
+      $("btnDlVosr2Weights").textContent = v2.downloaded_bytes > 0 ? "继续下载" : "一键下载权重";
+      $("btnDlVosr2Weights").classList.add("btn-primary");
+    }
+    if (v2.python_ready) {
+      const gpuTag = v2.cuda_available ? `CUDA · ${v2.gpu_name || "NVIDIA GPU"}` : "CPU 模式（无 CUDA）";
+      $("vosr2PythonInfo").textContent = `已就绪 (${gpuTag}) · ${v2.python_path}`;
+      $("vosr2PythonInfo").title = v2.python_path;
+      $("btnDlVosr2Runtime").textContent = "已就绪";
+    } else {
+      $("vosr2PythonInfo").textContent = "未检测到 PyTorch CUDA 环境，可一键部署或指定 AlphaKeep 目录";
+      $("vosr2PythonInfo").title = "";
+      $("btnDlVosr2Runtime").textContent = "一键部署环境";
+    }
+  }
+
+  const stor = aiCfg.storage_dir || st?.storage_dir || "—";
+  $("aiStorageDirInfo").textContent = stor;
+  $("aiStorageDirInfo").title = stor;
+
+  // Sidebar compact single-line status
+  const mini = $("aiMiniStatus");
+  const hint = $("aiModalHint");
+  const engShort = aiCfg.engine === "vosr2" ? "VOSR 2.0" : "Anime 4×";
+  if (aiCfg.enabled && selReady) {
+    const dimTxt = aiCfg.max_input_dim > 0 ? `≤${aiCfg.max_input_dim}px` : "全尺寸";
+    mini.textContent = `已启用 · ${engShort} (${aiCfg.scale}× · ${dimTxt})`;
+    mini.style.color = "var(--accent-text)";
+  } else if (esrReady && v2Ready) {
+    mini.textContent = "已就绪 · Anime 4× / VOSR 2.0";
+    mini.style.color = "var(--text-dim)";
+  } else if (esrReady) {
+    mini.textContent = "已就绪 · Real-ESRGAN Anime 4×";
+    mini.style.color = "var(--text-dim)";
+  } else if (v2Ready) {
+    mini.textContent = "已就绪 · VOSR 2.0";
+    mini.style.color = "var(--text-dim)";
+  } else if (aiCfg.detecting && !st) {
+    mini.textContent = "正在检测本地超分引擎…";
+    mini.style.color = "var(--text-dim)";
+  } else {
+    mini.textContent = "未安装模型（点击「配置」一键下载）";
+    mini.style.color = "var(--text-dim)";
+  }
+
+  hint.textContent = selReady
+    ? `当前引擎：${engShort}（已就绪）`
+    : `当前引擎：${engShort}（需先下载或指定本地路径）`;
+}
+
+let aiDetectSeq = 0;
+
+async function detectAiUpscaler(opts = {}) {
+  const seq = ++aiDetectSeq;
+  if (!hasTauriBridge()) {
+    aiCfg.detecting = false;
+    aiCfg.status = null;
+    syncAiUI();
+    return;
+  }
+  aiCfg.detecting = true;
+  syncAiUI();
+  try {
+    const st = await tauriInvoke("detect_ai_upscaler", {
+      storageDir: aiCfg.storage_dir || null,
+      preferredRealesrganExe: opts.resetRealEsrgan ? "" : (aiCfg.realesrgan_exe_path || null),
+      preferredVosr2Root: opts.resetVosr2 ? "" : (aiCfg.vosr2_root_dir || null),
+      preferredVosr2Python: opts.resetVosr2 ? "" : (aiCfg.vosr2_python_path || null),
+      refreshPython: Boolean(opts.refreshPython),
+    });
+    if (seq !== aiDetectSeq) return;
+    aiCfg.detecting = false;
+    aiCfg.status = st;
+    if (st?.realesrgan?.ready && !aiCfg.realesrgan_exe_path) {
+      aiCfg.realesrgan_exe_path = st.realesrgan.exe_path;
+    }
+    if (st?.vosr2?.weights_ready && !aiCfg.vosr2_root_dir) {
+      aiCfg.vosr2_root_dir = st.vosr2.root_dir;
+    }
+    if (st?.vosr2?.python_ready && !aiCfg.vosr2_python_path) {
+      aiCfg.vosr2_python_path = st.vosr2.python_path;
+    }
+    // If current engine isn't ready but the other one is, auto-select the ready one when disabled
+    if (!aiCfg.enabled && !isSelectedEngineReady()) {
+      if (st?.realesrgan?.ready) aiCfg.engine = "realesrgan_anime";
+      else if (st?.vosr2?.ready) aiCfg.engine = "vosr2";
+    }
+    if (!isSelectedEngineReady()) aiCfg.enabled = false;
+    saveAiCfg();
+    syncAiUI();
+  } catch {
+    if (seq !== aiDetectSeq) return;
+    aiCfg.detecting = false;
+    aiCfg.status = null;
+    syncAiUI();
+  }
+}
+
+let aiDlPollTimer = null;
+function setDlButtonsDisabled(disabled) {
+  ["btnDlRealEsrgan", "btnDlVosr2Weights", "btnDlVosr2Runtime"].forEach((id) => {
+    const el = $(id);
+    if (el) el.disabled = disabled;
+  });
+}
+
+async function pollAiDownload() {
+  if (!hasTauriBridge()) return;
+  try {
+    const p = await tauriInvoke("get_ai_download_progress");
+    const box = $("aiDownloadBox");
+    if (p.active || p.done || p.error || p.cancelled) {
+      box.classList.add("show");
+      $("aiDlStage").textContent = p.error ? `失败：${p.error}` : (p.stage || "下载中...");
+      $("aiDlStage").style.color = p.error ? "var(--danger)" : "var(--text-main)";
+      $("aiDlBar").style.width = `${Math.max(0, Math.min(100, p.percent || 0))}%`;
+      $("aiDlFile").textContent = p.current_file || "—";
+      const sizeTxt = p.total_bytes > 0
+        ? `${fmtBytes(p.downloaded_bytes)} / ${fmtBytes(p.total_bytes)} · `
+        : "";
+      const spdTxt = p.active && p.speed_mbps > 0 ? ` · ${p.speed_mbps.toFixed(1)} MB/s` : "";
+      $("aiDlMetrics").textContent = `${sizeTxt}${(p.percent || 0).toFixed(1)}%${spdTxt}`;
+      $("btnCancelDownload").style.display = p.active ? "inline-flex" : "none";
+    }
+    setDlButtonsDisabled(Boolean(p.active));
+    if (!p.active) {
+      if (aiDlPollTimer) {
+        clearInterval(aiDlPollTimer);
+        aiDlPollTimer = null;
+      }
+      if (p.done) {
+        await detectAiUpscaler({ refreshPython: true });
+      }
+    }
+  } catch {}
+}
+
+async function startDownloadTarget(target, mirror) {
+  if (!hasTauriBridge()) return;
+  try {
+    await tauriInvoke("start_ai_model_download", {
+      target,
+      storageDir: aiCfg.storage_dir || null,
+      mirror,
+    });
+    setDlButtonsDisabled(true);
+    $("aiDownloadBox").classList.add("show");
+    if (aiDlPollTimer) clearInterval(aiDlPollTimer);
+    aiDlPollTimer = setInterval(pollAiDownload, 350);
+    await pollAiDownload();
+  } catch (e) {
+    $("aiDownloadBox").classList.add("show");
+    $("aiDlStage").textContent = `启动下载失败：${e}`;
+    $("aiDlStage").style.color = "var(--danger)";
+  }
+}
+
+$("ai_enabled").addEventListener("change", () => {
+  if ($("ai_enabled").checked && !isSelectedEngineReady()) {
+    $("ai_enabled").checked = false;
+    syncAiUI();
+    $("aiUpscaleModal").classList.add("open");
+    return;
+  }
+  aiCfg.enabled = $("ai_enabled").checked;
+  saveAiCfg();
+  syncAiUI();
+  scheduleVectorize(60);
+});
+$("btnAiConfig").onclick = () => {
+  syncAiUI();
+  $("aiUpscaleModal").classList.add("open");
+  pollAiDownload();
+};
+$("btnCloseAiModal").onclick = () => $("aiUpscaleModal").classList.remove("open");
+$("aiUpscaleModal").addEventListener("click", (e) => {
+  if (e.target === $("aiUpscaleModal")) $("aiUpscaleModal").classList.remove("open");
+});
+
+$("tabEngRealEsrgan").onclick = () => {
+  aiCfg.engine = "realesrgan_anime";
+  syncAiUI();
+};
+$("tabEngVosr2").onclick = () => {
+  aiCfg.engine = "vosr2";
+  syncAiUI();
+};
+
+$("btnAiAutoDetect").onclick = async () => {
+  aiCfg.realesrgan_exe_path = "";
+  $("aiModalHint").textContent = "正在扫描 Real-ESRGAN 安装目录…";
+  await detectAiUpscaler({ resetRealEsrgan: true });
+};
+$("btnAiPickExe").onclick = async () => {
+  if (!hasTauriBridge()) return;
+  try {
+    const st = await tauriInvoke("pick_ai_upscaler_exe");
+    if (st && st.exe_path) {
+      aiCfg.realesrgan_exe_path = st.exe_path;
+      await detectAiUpscaler();
+    }
+  } catch (e) {
+    $("aiModalHint").textContent = `选择失败: ${e}`;
+  }
+};
+$("btnVosr2AutoDetect").onclick = async () => {
+  aiCfg.vosr2_root_dir = "";
+  aiCfg.vosr2_python_path = "";
+  $("aiModalHint").textContent = "正在扫描 VOSR 2.0 / AlphaKeep 目录…";
+  await detectAiUpscaler({ resetVosr2: true, refreshPython: true });
+};
+$("btnPickVosr2Root").onclick = async () => {
+  if (!hasTauriBridge()) return;
+  try {
+    const dir = await tauriInvoke("pick_vosr2_root_dir");
+    if (dir) {
+      aiCfg.vosr2_root_dir = dir;
+      aiCfg.vosr2_python_path = "";
+      await detectAiUpscaler({ refreshPython: true });
+    }
+  } catch (e) {
+    $("aiModalHint").textContent = `选择失败: ${e}`;
+  }
+};
+$("btnPickAiStorage").onclick = async () => {
+  if (!hasTauriBridge()) return;
+  try {
+    const dir = await tauriInvoke("pick_ai_storage_dir");
+    if (dir) {
+      aiCfg.storage_dir = dir;
+      saveAiCfg();
+      await detectAiUpscaler({ refreshPython: true });
+    }
+  } catch (e) {
+    $("aiModalHint").textContent = `选择目录失败: ${e}`;
+  }
+};
+
+$("btnDlRealEsrgan").onclick = () =>
+  startDownloadTarget("realesrgan_anime", $("dlMirrorRealEsrgan").value);
+$("btnDlVosr2Weights").onclick = () =>
+  startDownloadTarget("vosr2_weights", $("dlMirrorVosr2").value);
+$("btnDlVosr2Runtime").onclick = () =>
+  startDownloadTarget("vosr2_runtime", $("dlMirrorVosr2").value === "hf" ? "global" : "cn");
+$("btnCancelDownload").onclick = async () => {
+  if (!hasTauriBridge()) return;
+  await tauriInvoke("cancel_ai_model_download");
+  await pollAiDownload();
+};
+$("btnUnloadVosr2").onclick = async () => {
+  if (!hasTauriBridge()) return;
+  const freed = await tauriInvoke("unload_vosr2_vram");
+  $("aiModalHint").textContent = freed ? "已释放 VOSR 2.0 显存占用" : "当前无常驻显存进程";
+};
+
+$("btnSaveAiModal").onclick = () => {
+  aiCfg.scale = parseInt($("aiScaleSelect").value, 10) === 2 ? 2 : 4;
+  aiCfg.max_input_dim = parseInt($("aiMaxDimSelect").value, 10);
+  if (!Number.isFinite(aiCfg.max_input_dim)) aiCfg.max_input_dim = 1024;
+  aiCfg.vosr2_keep_loaded = $("vosr2KeepLoaded").checked;
+  aiCfg.vosr2_low_vram = $("vosr2LowVramSelect").value || "auto";
+  if (!isSelectedEngineReady()) aiCfg.enabled = false;
+  saveAiCfg();
+  syncAiUI();
+  $("aiUpscaleModal").classList.remove("open");
+  if (aiCfg.enabled && isSelectedEngineReady()) scheduleVectorize(60);
+};
+detectAiUpscaler();
+
+// 3. 调用本地矢量化引擎（Tauri 原生 IPC / HTTP 双通道）
+function scheduleVectorize(delay = 80) {
+  if (!state.file) return;
+  clearTimeout(state.debounceTimer);
+  state.debounceTimer = setTimeout(runVectorize, delay);
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("读取图片数据失败"));
+    reader.readAsDataURL(file);
+  });
+}
+
+let vosr2ProgTimer = null;
+let pollId = 0;
+let imageLoadSeq = 0;
+
+function renderVosr2Progress(p, startedAt) {
+  const card = $("vosr2ProgressCard");
+  if (!p || !p.active) {
+    card.classList.remove("show");
+    return false;
+  }
+  $("loadingBadge").style.display = "none";
+  card.classList.add("show");
+  const pct = Math.max(0, Math.min(100, Number(p.percent) || 0));
+  $("v2ProgPct").textContent = `${Math.round(pct)}%`;
+  $("v2ProgBar").style.width = `${pct}%`;
+  $("v2ProgDetail").textContent = p.detail || p.stage_label || "处理中…";
+  $("v2ProgElapsed").textContent = `${((performance.now() - startedAt) / 1000).toFixed(1)}s`;
+
+  const order = { load: 0, encode: 1, infer: 2, decode: 3, vectorize: 4, done: 4 };
+  const rank = order[p.stage] ?? 0;
+  const setStep = (id, idx, baseLabel) => {
+    const el = $(id);
+    el.classList.toggle("done", rank > idx);
+    el.classList.toggle("active", rank === idx);
+    el.textContent = rank > idx ? `✓ ${baseLabel}` : `${idx} ${baseLabel}`;
+  };
+  setStep("v2StepEncode", 1, "编码");
+  setStep("v2StepInfer", 2, "推理");
+  setStep("v2StepDecode", 3, "解码");
+  return true;
+}
+
+function stopVosr2ProgressPoll() {
+  ++pollId;
+  if (vosr2ProgTimer) {
+    clearInterval(vosr2ProgTimer);
+    vosr2ProgTimer = null;
+  }
+  $("vosr2ProgressCard").classList.remove("show");
+}
+
+function invalidatePendingVectorize() {
+  ++state.docEpoch;
+  ++state.reqSeq;
+  ++imageLoadSeq;
+  clearTimeout(state.debounceTimer);
+  state.abortCtrl?.abort();
+  state.abortCtrl = null;
+  stopVosr2ProgressPoll();
+  $("loadingBadge").style.display = "none";
+  finishCanvasInteraction();
+}
+
+function scaleRegion(region, sx, sy) {
+  return { ...region, x: region.x * sx, y: region.y * sy, w: region.w * sx, h: region.h * sy };
+}
+
+async function runVectorize() {
+  if (!state.file) return;
+  const seq = ++state.reqSeq;
+  const epoch = state.docEpoch;
+  const currentFile = state.file;
+  const isCurrent = () => seq === state.reqSeq && epoch === state.docEpoch && currentFile === state.file;
+  const aiPayload = collectAiUpscaleConfig();
+  const isVosr2 = Boolean(aiPayload.enabled && aiPayload.engine === "vosr2" && hasTauriBridge());
+  const startedAt = performance.now();
+
+  stopVosr2ProgressPoll();
+  $("loadingBadge").textContent = aiPayload.enabled ? "AI 超分与矢量化计算中..." : "矢量化计算中...";
+  $("loadingBadge").style.display = "block";
+
+  if (isVosr2) {
+    const session = pollId;
+    vosr2ProgTimer = setInterval(async () => {
+      if (!isCurrent() || session !== pollId) return;
+      try {
+        const p = await tauriInvoke("get_vosr2_progress");
+        if (isCurrent() && session === pollId) renderVosr2Progress(p, startedAt);
+      } catch {}
+    }, 180);
+  }
+
+  try {
+    let data;
+    const useTauri = hasTauriBridge();
+    const params = collectParams();
+    // Rust applies overrides in the vectorizer's input coordinates.
+    const maxDim = aiPayload.max_input_dim;
+    const upscales = useTauri && aiPayload.enabled &&
+      (maxDim <= 0 || Math.max(state.sourceW, state.sourceH) <= maxDim);
+    const inputScale = upscales ? aiPayload.scale : 1;
+    if (state.imgW > 0 && state.imgH > 0) {
+      const sx = state.sourceW * inputScale / state.imgW;
+      const sy = state.sourceH * inputScale / state.imgH;
+      params.regions = state.regions.map((region) => scaleRegion(region, sx, sy));
+    }
+    if (useTauri) {
+      if (state.imageBase64File !== currentFile) {
+        const base64 = await fileToBase64(currentFile);
+        if (!isCurrent()) return;
+        state.imageBase64 = base64;
+        state.imageBase64File = currentFile;
+      }
+      if (!isCurrent()) return;
+      data = await tauriInvoke("vectorize_base64", {
+        req: {
+          image_base64: state.imageBase64,
+          params,
+          ai_upscale: aiPayload,
+        },
+      });
+    } else {
+      if (state.abortCtrl) state.abortCtrl.abort();
+      state.abortCtrl = new AbortController();
+      const fd = new FormData();
+      fd.append("file", currentFile);
+      fd.append("params_json", JSON.stringify(params));
+      const resp = await fetch("/api/vectorize", { method: "POST", body: fd, signal: state.abortCtrl.signal });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+        throw new Error(err.detail || "后端处理失败");
+      }
+      data = await resp.json();
+    }
+
+    if (!isCurrent()) return;
+    stopVosr2ProgressPoll();
+    const prevW = state.imgW;
+    const prevH = state.imgH;
+    const ratio = prevW > 0 && data.width > 0 ? data.width / prevW : 1;
+    const ratioY = prevH > 0 && data.height > 0 ? data.height / prevH : ratio;
+    finishCanvasInteraction();
+    state.anchors = data.anchors || [];
+    if (ratio !== 1 || ratioY !== 1) {
+      state.scale /= ratio;
+      state.regions = state.regions.map((region) => scaleRegion(region, ratio, ratioY));
+      renderRegionList();
+    }
+
+    editor.onAutoVectorized(data.svg, data.width, data.height, ratio, ratioY);
+    updateStatsUI(data.stats, data.elapsed_ms);
+    applyViewMode();
+  } catch (e) {
+    if (isCurrent() && e?.name !== "AbortError") {
+      $("s_meta").innerHTML = `<span style="color:var(--red)">错误: ${escHtml(e?.message || e)}</span>`;
+    }
+  } finally {
+    if (isCurrent()) {
+      stopVosr2ProgressPoll();
+      $("loadingBadge").textContent = "矢量化计算中...";
+      $("loadingBadge").style.display = "none";
+    }
+  }
+}
+
+function updateStatsUI(st, ms) {
+  $("s_anchors").textContent = st.total_anchors ?? "—";
+  $("s_kb").textContent = st.svg_kb != null ? `${st.svg_kb} KB` : "—";
+  $("s_circles").textContent = st.circles ?? 0;
+  $("s_squares").textContent = st.squares ?? 0;
+  $("s_lines").textContent = st.lines ?? 0;
+  $("s_curves").textContent = st.curves ?? 0;
+
+  const lat = st.lattice
+    ? `网格: ${st.lattice.angle_deg}° / 间距 ${st.lattice.pitch}px (吸附 ${st.lattice.snapped_count} 点)`
+    : "网格: 未触发规则吸附";
+  const transBadge = st.has_white_fill
+    ? '<span style="color:#f59e0b">含白色遮罩层</span>'
+    : '<span style="color:#10b981"><b>100% 真透明镂空（零白块）</b></span>';
+  $("s_meta").innerHTML = `
+    尺寸: ${state.imgW} × ${state.imgH} px · 超采样: ${st.upscale_used}× · 自适应: ${st.res_scale ?? 1}×<br>
+    通道: ${st.detected_mode} · 耗时: <b>${ms} ms</b><br>
+    镂空: ${transBadge}<br>
+    ${lat}
+  `;
+  const tel = $("strategyTelemetry");
+  if (tel && st.strategy && Array.isArray(st.strategy.active_tags)) {
+    if (st.strategy.active_tags.length > 0) {
+      tel.innerHTML = `<span style="width:100%;margin-bottom:2px;">已触发策略：</span>` +
+        st.strategy.active_tags.map((t) => `<span class="telemetry-pill">${escHtml(t)}</span>`).join("");
+    } else {
+      tel.textContent = "当前图像仅使用基础几何拟合。";
+    }
+  }
+}
+
+// 4. 图片载入
+function loadImageFile(file) {
+  if (!file) return;
+  const seq = ++imageLoadSeq;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    if (seq !== imageLoadSeq) {
+      URL.revokeObjectURL(url);
+      return;
+    }
+    invalidatePendingVectorize();
+    if (state.imgUrl) URL.revokeObjectURL(state.imgUrl);
+    state.file = file;
+    state.imageBase64 = null;
+    state.imageBase64File = null;
+    state.fileName = (file.name || "logo").replace(/\.[^.]+$/, "");
+    state.imgUrl = url;
+    state.sourceW = img.naturalWidth;
+    state.sourceH = img.naturalHeight;
+    state.regions = [];
+    state.anchors = [];
+    renderRegionList();
+
+    $("origImg").src = url;
+    $("dropEmpty").style.display = "none";
+    $("canvasTransform").style.display = "block";
+    editor.resetDocument(state.sourceW, state.sourceH);
+    $("s_circles").textContent = "—";
+    $("s_squares").textContent = "—";
+    $("s_meta").textContent = `${state.sourceW} × ${state.sourceH} px · 等待矢量化结果`;
+    $("strategyTelemetry").textContent = "";
+    fitViewport();
+    applyViewMode();
+    runVectorize();
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    if (seq !== imageLoadSeq) return;
+    $("statusHint").textContent = `无法打开图片「${file.name || "图片"}」：解码失败`;
+  };
+  img.src = url;
+}
+
+function fitViewport() {
+  if (!state.imgW || !state.imgH) return;
+  const vp = $("viewport").getBoundingClientRect();
+  const pad = 44;
+  state.scale = Math.min((vp.width - pad) / state.imgW, (vp.height - pad) / state.imgH, 3.0);
+  state.tx = (vp.width - state.imgW * state.scale) * 0.5;
+  state.ty = (vp.height - state.imgH * state.scale) * 0.5;
+  applyTransform();
+  drawOverlayCanvas();
+}
+
+// Illustrator 同款原生 SVG viewBox 无限矢量缩放（零 CSS scale 拉伸模糊）
+function applyTransform() {
+  const vp = $("viewport");
+  const vpW = Math.max(1, vp.clientWidth);
+  const vpH = Math.max(1, vp.clientHeight);
+  const dispW = state.imgW * state.scale;
+  const dispH = state.imgH * state.scale;
+
+  const art = $("artboard");
+  art.style.left = `${state.tx}px`;
+  art.style.top = `${state.ty}px`;
+  art.style.width = `${dispW}px`;
+  art.style.height = `${dispH}px`;
+
+  const img = $("origImg");
+  img.style.left = `${state.tx}px`;
+  img.style.top = `${state.ty}px`;
+  img.style.width = `${dispW}px`;
+  img.style.height = `${dispH}px`;
+  img.style.imageRendering = state.scale >= 1.5 ? "pixelated" : "auto";
+
+  const svgEl = $("svgContainer").querySelector("svg");
+  if (svgEl) {
+    const vbX = -state.tx / state.scale;
+    const vbY = -state.ty / state.scale;
+    const vbW = vpW / state.scale;
+    const vbH = vpH / state.scale;
+    svgEl.setAttribute("viewBox", `${vbX} ${vbY} ${vbW} ${vbH}`);
+    svgEl.setAttribute("width", String(vpW));
+    svgEl.setAttribute("height", String(vpH));
+    svgEl.setAttribute("preserveAspectRatio", "none");
+  }
+
+  if (state.viewMode === "split") {
+    updateSplitClip();
+  }
+  $("zoomLabel").textContent = `缩放: ${Math.round(state.scale * 100)}%`;
+}
+
+// 5. 视图模式切换（支持叠图校验下直接手工精修）
+function applyViewMode() {
+  const img = $("origImg");
+  const svgLayer = $("svgContainer");
+  const split = $("splitHandle");
+  const hasRefImg = Boolean(state.imgUrl);
+  svgLayer.classList.remove("wireframe-mode");
+  svgLayer.style.clipPath = "none";
+  svgLayer.style.opacity = "1";
+  split.style.display = "none";
+
+  // 按当前视图重绘矢量层（叠图模式自动套用高亮染色，同时完整保留所有手工编辑路径！）
+  if (typeof editor !== "undefined" && editor) {
+    editor.syncSvgFromDoc(true);
+  }
+
+  if (state.viewMode === "vector") {
+    img.style.display = "none";
+  } else if (state.viewMode === "overlay") {
+    img.style.display = hasRefImg ? "block" : "none";
+    svgLayer.style.opacity = $("ui_overlay_alpha").value;
+  } else if (state.viewMode === "wireframe") {
+    img.style.display = hasRefImg ? "block" : "none";
+    img.style.opacity = "0.28";
+    svgLayer.classList.add("wireframe-mode");
+  } else if (state.viewMode === "split") {
+    img.style.display = hasRefImg ? "block" : "none";
+    img.style.opacity = "1";
+    split.style.display = hasRefImg ? "block" : "none";
+    if (hasRefImg) updateSplitClip();
+  }
+  if (state.viewMode !== "wireframe") img.style.opacity = "1";
+  drawOverlayCanvas();
+}
+
+function updateSplitClip() {
+  const ratio = Math.max(0, Math.min(1, state.splitRatio));
+  const dispW = state.imgW * state.scale;
+  const dispH = state.imgH * state.scale;
+  const splitX = state.tx + dispW * ratio;
+  const clipLeft = Math.max(0, splitX);
+  $("svgContainer").style.clipPath = `inset(0 0 0 ${clipLeft}px)`;
+  const handle = $("splitHandle");
+  handle.style.left = `${splitX}px`;
+  handle.style.top = `${state.ty}px`;
+  handle.style.height = `${dispH}px`;
+  handle.style.bottom = "auto";
+}
+
+function drawBaseOverlay(ctx, vpW, vpH) {
+  // 线框模式下绘制所有视口内锚点（恒定清晰屏幕像素尺寸，与 Illustrator 一致）
+  if (state.viewMode === "wireframe" && state.anchors.length > 0 && state.tool !== "anchor") {
+    const sz = state.scale >= 2.0 ? 3.2 : 2.5;
+    for (const a of state.anchors) {
+      const sx = state.tx + a.x * state.scale;
+      const sy = state.ty + a.y * state.scale;
+      const rScreen = a.r ? a.r * state.scale : sz * 2;
+      if (sx + rScreen < -24 || sx - rScreen > vpW + 24 || sy + rScreen < -24 || sy - rScreen > vpH + 24) {
+        continue;
+      }
+      if (a.type === "corner") {
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(sx - sz, sy - sz, sz * 2, sz * 2);
+      } else if (a.type === "smooth") {
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(sx, sy, sz, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (a.type === "circle" || a.type === "circle_hole") {
+        ctx.strokeStyle = "#10b981";
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.arc(sx, sy, rScreen, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (a.type === "square" || a.type === "square_hole") {
+        ctx.fillStyle = "#a855f7";
+        ctx.fillRect(sx - sz, sy - sz, sz * 2, sz * 2);
+      } else if (a.type === "grid") {
+        const gsz = sz * 0.72;
+        ctx.fillStyle = "#f59e0b";
+        ctx.fillRect(sx - gsz, sy - gsz, gsz * 2, gsz * 2);
+      }
+    }
+  }
+
+  // 绘制已定义区域和拖拽中的草稿框（屏幕空间绘制，线条永远 1.5px 锐利）
+  const toDraw = state.draftRegion ? [...state.regions, state.draftRegion] : state.regions;
+  for (const r of toDraw) {
+    const sty = REGION_COLORS[r.mode] || REGION_COLORS.geometry;
+    const rx = state.tx + r.x * state.scale;
+    const ry = state.ty + r.y * state.scale;
+    const rw = r.w * state.scale;
+    const rh = r.h * state.scale;
+    ctx.fillStyle = sty.fill;
+    ctx.strokeStyle = sty.stroke;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.strokeRect(rx, ry, rw, rh);
+    ctx.fillStyle = sty.stroke;
+    ctx.font = '600 12px "MiSans", sans-serif';
+    ctx.fillText(sty.label, rx + 4, Math.max(14, ry - 4));
+  }
+}
+
+// 6. 视口级 HiDPI Canvas 与动态标尺统一重绘入口
+function drawOverlayCanvas() {
+  if (typeof editor !== "undefined" && editor) {
+    editor.drawOverlayAndRulers();
+  }
+}
+
+function updateStatsFromDoc() {
+  if (typeof editor === "undefined" || !editor) return;
+  const st = window.VCDoc.countDocStats(editor.ed.doc);
+  const kb = (new Blob([state.svgRaw || ""]).size / 1024).toFixed(2);
+  $("s_anchors").textContent = st.anchors;
+  $("s_kb").textContent = `${kb} KB`;
+  $("s_lines").textContent = st.lines;
+  $("s_curves").textContent = st.curves;
+  if (!state.file) {
+    $("s_circles").textContent = "—";
+    $("s_squares").textContent = "—";
+    $("s_meta").innerHTML = `画板: ${editor.ed.doc.width} × ${editor.ed.doc.height} px · 矢量对象: <b>${editor.ed.doc.items.length}</b><br>模式: 交互式矢量精修（支持导出 .ai / .svg）`;
+  }
+}
+
+function renderRegionList() {
+  const el = $("regionList");
+  if (!state.regions.length) {
+    el.textContent = "尚未框选区域（在左侧工具条底部切换区域覆写笔刷后在画布拖拽）";
+    return;
+  }
+  el.innerHTML = state.regions.map((r, idx) => {
+    const sty = REGION_COLORS[r.mode] || REGION_COLORS.geometry;
+    return `<div class="region-tag">
+      <span><span class="swatch" style="background:${sty.stroke};margin-right:5px;"></span>${escHtml(sty.label)} (${Math.round(r.w)}×${Math.round(r.h)})</span>
+      <button class="region-del" data-idx="${idx}" title="删除">×</button>
+    </div>`;
+  }).join("");
+  el.querySelectorAll(".region-del").forEach((btn) => {
+    btn.onclick = () => {
+      state.regions.splice(parseInt(btn.dataset.idx, 10), 1);
+      renderRegionList();
+      drawOverlayCanvas();
+      scheduleVectorize(50);
+    };
+  });
+}
+
+// 7. 画布交互（缩放、平移、框选区域、分屏拖拽）
+function screenToImage(clientX, clientY) {
+  const rect = $("viewport").getBoundingClientRect();
+  return {
+    x: (clientX - rect.left - state.tx) / state.scale,
+    y: (clientY - rect.top - state.ty) / state.scale,
+  };
+}
+
+$("viewport").addEventListener("wheel", (e) => {
+  if (!state.imgW) return;
+  e.preventDefault();
+  const rect = $("viewport").getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+  const nextScale = Math.max(0.05, Math.min(64, state.scale * factor));
+  state.tx = mx - ((mx - state.tx) / state.scale) * nextScale;
+  state.ty = my - ((my - state.ty) / state.scale) * nextScale;
+  state.scale = nextScale;
+  applyTransform();
+  drawOverlayCanvas();
+}, { passive: false });
+
+window.addEventListener("resize", () => {
+  if (state.imgW) {
+    applyTransform();
+    drawOverlayCanvas();
+  }
+});
+if (typeof ResizeObserver !== "undefined") {
+  new ResizeObserver(() => {
+    if (state.imgW) {
+      applyTransform();
+      drawOverlayCanvas();
+    }
+  }).observe($("viewport"));
+}
+
+window.addEventListener("keydown", (e) => {
+  if (!state.imgW || !(e.ctrlKey || e.metaKey)) return;
+  if (e.key === "0") {
+    e.preventDefault();
+    fitViewport();
+  } else if (e.key === "=" || e.key === "+") {
+    e.preventDefault();
+    const vp = $("viewport");
+    const mx = vp.clientWidth * 0.5;
+    const my = vp.clientHeight * 0.5;
+    const nextScale = Math.min(64, state.scale * 1.35);
+    state.tx = mx - ((mx - state.tx) / state.scale) * nextScale;
+    state.ty = my - ((my - state.ty) / state.scale) * nextScale;
+    state.scale = nextScale;
+    applyTransform();
+    drawOverlayCanvas();
+  } else if (e.key === "-") {
+    e.preventDefault();
+    const vp = $("viewport");
+    const mx = vp.clientWidth * 0.5;
+    const my = vp.clientHeight * 0.5;
+    const nextScale = Math.max(0.05, state.scale / 1.35);
+    state.tx = mx - ((mx - state.tx) / state.scale) * nextScale;
+    state.ty = my - ((my - state.ty) / state.scale) * nextScale;
+    state.scale = nextScale;
+    applyTransform();
+    drawOverlayCanvas();
+  }
+});
+
+$("splitHandle").addEventListener("mousedown", (e) => {
+  e.stopPropagation();
+  state.isDraggingSplit = true;
+});
+
+editor = window.VCEditorFactory({
+  state,
+  $,
+  hasTauriBridge,
+  tauriInvoke,
+  applyTransform,
+  applyViewMode,
+  fitViewport,
+  drawBaseOverlay,
+  renderRegionList,
+  scheduleVectorize,
+  updateStatsFromDoc,
+  invalidatePendingVectorize,
+});
+editor.bindUI();
+window.__VC_DEBUG__ = { state, editor };
+
+$("viewport").addEventListener("mousedown", (e) => {
+  if (!state.imgW) return;
+  // Don't hijack clicks on floating node bar buttons
+  if (e.target && e.target.closest && e.target.closest("#nodeQuickBar")) return;
+  if (editor.handleMouseDown(e)) return;
+
+  if (e.button === 1 || editor.ed.spaceHeld || state.tool === "pan") {
+    state.isPanning = true;
+    state.dragStart = { x: e.clientX, y: e.clientY };
+    state.panStart = { tx: state.tx, ty: state.ty };
+  } else if (e.button === 0 && ["geometry", "organic_brush", "circle_halftone", "square_halftone", "ortho_grid"].includes(state.tool)) {
+    const pt = screenToImage(e.clientX, e.clientY);
+    state.isDrawingRegion = true;
+    state.dragStart = pt;
+    state.draftRegion = { x: pt.x, y: pt.y, w: 0, h: 0, mode: state.tool };
+  }
+});
+
+window.addEventListener("mousemove", (e) => {
+  if (state.isDraggingSplit) {
+    const vp = $("viewport").getBoundingClientRect();
+    const dispW = Math.max(1, state.imgW * state.scale);
+    state.splitRatio = Math.max(0, Math.min(1, (e.clientX - vp.left - state.tx) / dispW));
+    updateSplitClip();
+    return;
+  }
+  if (state.isPanning) {
+    state.tx = state.panStart.tx + (e.clientX - state.dragStart.x);
+    state.ty = state.panStart.ty + (e.clientY - state.dragStart.y);
+    applyTransform();
+    drawOverlayCanvas();
+    return;
+  }
+  if (state.isDrawingRegion && state.draftRegion) {
+    const pt = screenToImage(e.clientX, e.clientY);
+    state.draftRegion.x = Math.min(state.dragStart.x, pt.x);
+    state.draftRegion.y = Math.min(state.dragStart.y, pt.y);
+    state.draftRegion.w = Math.abs(pt.x - state.dragStart.x);
+    state.draftRegion.h = Math.abs(pt.y - state.dragStart.y);
+    drawOverlayCanvas();
+    return;
+  }
+  editor.handleMouseMove(e);
+});
+
+function finishCanvasInteraction() {
+  const hadRegionDraft = state.isDrawingRegion;
+  state.isPanning = false;
+  state.isDraggingSplit = false;
+  state.isDrawingRegion = false;
+  state.draftRegion = null;
+  editor?.cancelInteraction();
+  if (hadRegionDraft) drawOverlayCanvas();
+}
+
+window.addEventListener("blur", finishCanvasInteraction);
+window.addEventListener("pointercancel", finishCanvasInteraction);
+
+window.addEventListener("mouseup", (e) => {
+  const outside = !$("viewport").contains(e.target instanceof Node ? e.target : null);
+  state.isPanning = false;
+  state.isDraggingSplit = false;
+  if (state.isDrawingRegion && state.draftRegion) {
+    state.isDrawingRegion = false;
+    if (state.draftRegion.w >= 6 && state.draftRegion.h >= 6) {
+      state.regions.push({ ...state.draftRegion });
+      renderRegionList();
+      scheduleVectorize(50);
+    }
+    state.draftRegion = null;
+    drawOverlayCanvas();
+  } else {
+    editor.handleMouseUp(e);
+  }
+  if (outside) finishCanvasInteraction();
+});
+
+// 8. 控件事件绑定
+const sliderMap = [
+  "threshold", "sdf_blend", "smooth_strength", "dp_eps", "line_tol", "bevel_max", "angle_snap_deg",
+  "corner_angle_deg", "curve_tol", "circle_circularity", "halftone_max_r",
+  "texture_area_max", "grid_step"
+];
+sliderMap.forEach((k) => {
+  const el = $(`p_${k}`);
+  const valEl = $(`v_${k}`);
+  el.addEventListener("input", () => {
+    valEl.textContent = el.value;
+    markPresetCustom();
+    scheduleVectorize();
+  });
+});
+
+function syncStrategyChipsFromControls() {
+  document.querySelectorAll("#stratMatrix .strat-chip").forEach((chip) => {
+    const key = chip.dataset.strat;
+    const cb = $(`p_${key}`);
+    if (cb) chip.classList.toggle("on", cb.checked);
+  });
+}
+
+document.querySelectorAll("#stratMatrix .strat-chip").forEach((chip) => {
+  chip.onclick = () => {
+    const key = chip.dataset.strat;
+    const cb = $(`p_${key}`);
+    if (!cb) return;
+    cb.checked = !cb.checked;
+    chip.classList.toggle("on", cb.checked);
+    markPresetCustom("多策略自定义");
+    scheduleVectorize(60);
+  };
+});
+
+["p_auto_strategy", "p_alpha_mode", "p_upscale", "p_adaptive_scale", "p_lowres_deblur", "p_invert", "p_enable_halftone", "p_enable_square_halftone",
+ "p_halftone_grid_snap", "p_halftone_cluster_filter", "p_halftone_primitive", "p_hole_mode", "p_texture_mode", "p_auto_grunge_ortho", "p_fg_color"
+].forEach((id) => {
+  $(id).addEventListener("change", () => {
+    if (id === "p_enable_halftone" || id === "p_auto_grunge_ortho") {
+      syncStrategyChipsFromControls();
+    }
+    if (id !== "p_fg_color") markPresetCustom();
+    scheduleVectorize(60);
+  });
+});
+
+$("ui_overlay_alpha").addEventListener("input", () => {
+  $("v_overlay_alpha").textContent = $("ui_overlay_alpha").value;
+  applyViewMode();
+});
+$("ui_overlay_tint").addEventListener("input", applyViewMode);
+
+document.querySelectorAll(".view-tab").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll(".view-tab").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.viewMode = btn.dataset.view;
+    applyViewMode();
+  };
+});
+
+document.querySelectorAll("[data-bg]").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("[data-bg]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    const vp = $("viewport");
+    vp.classList.remove("bg-checker", "bg-light", "bg-dark");
+    vp.classList.add(`bg-${btn.dataset.bg}`);
+  };
+});
+
+$("btnFit").onclick = fitViewport;
+$("btnClearRegions").onclick = () => {
+  state.regions = [];
+  renderRegionList();
+  drawOverlayCanvas();
+  scheduleVectorize(50);
+};
+
+// 场景预设（优先从后端 /api/presets 同步，内置完整兜底配置）
+const FALLBACK_PRESETS = [
+  {
+    id: "universal_auto",
+    name: "通用自适应",
+    tag: "默认 · 多策略自动分流",
+    desc: "融合全部经验算法的统一策略：逐轮廓自动分流，同图内同时兼顾硬边几何/大圆弧、设计圆角、书法枯笔飞白、低清细线、半调点阵与像素做旧，上方 6 项策略可自由多选叠加。",
+    params: { auto_strategy: true, strat_precision_arc: true, strat_rounded_fillet: true, strat_organic_brush: true, strat_hairline_boost: true, alpha_mode: "auto", upscale: 0, threshold: 0.50, sdf_blend: 0.32, smooth_strength: 0.42, adaptive_scale: true, invert: false, dp_eps: 1.00, line_tol: 0.80, bevel_max: 5.0, angle_snap_deg: 1.6, corner_angle_deg: 34, curve_tol: 0.58, enable_halftone: true, enable_square_halftone: true, halftone_grid_snap: true, halftone_cluster_filter: true, circle_circularity: 0.78, halftone_max_r: 18, halftone_primitive: "native", hole_mode: "cutout", auto_grunge_ortho: true, texture_mode: "ortho_grid", texture_area_max: 28, grid_step: 2.0 },
+  },
+  {
+    id: "auto_balanced",
+    name: "标准均衡",
+    tag: "常规徽标",
+    desc: "标准全能配置，开启逐轮廓自适应与几何、圆弧、半调、做旧混合识别。",
+    params: { auto_strategy: true, strat_precision_arc: true, strat_rounded_fillet: true, strat_organic_brush: true, strat_hairline_boost: true, alpha_mode: "auto", upscale: 0, threshold: 0.50, sdf_blend: 0.35, smooth_strength: 0.45, adaptive_scale: true, invert: false, dp_eps: 1.05, line_tol: 0.85, bevel_max: 5.5, angle_snap_deg: 1.6, corner_angle_deg: 34, curve_tol: 0.60, enable_halftone: true, enable_square_halftone: true, halftone_grid_snap: true, halftone_cluster_filter: true, circle_circularity: 0.78, halftone_max_r: 18, halftone_primitive: "native", hole_mode: "cutout", auto_grunge_ortho: true, texture_mode: "ortho_grid", texture_area_max: 28, grid_step: 2.0 },
+  },
+  {
+    id: "halftone_grunge",
+    name: "半调做旧",
+    tag: "点阵 / 侵蚀",
+    desc: "强化 45°/0° 半调网格吸附、反白凹四角星与像素做旧正交方格，适合工业军事徽标。",
+    params: { auto_strategy: true, strat_precision_arc: true, strat_rounded_fillet: true, strat_organic_brush: false, strat_hairline_boost: false, alpha_mode: "auto", upscale: 0, threshold: 0.50, sdf_blend: 0.35, smooth_strength: 0.45, adaptive_scale: true, invert: false, dp_eps: 1.05, line_tol: 0.85, bevel_max: 5.5, angle_snap_deg: 1.8, corner_angle_deg: 34, curve_tol: 0.60, enable_halftone: true, enable_square_halftone: true, halftone_grid_snap: true, halftone_cluster_filter: true, circle_circularity: 0.76, halftone_max_r: 22, halftone_primitive: "native", hole_mode: "cutout", auto_grunge_ortho: true, texture_mode: "ortho_grid", texture_area_max: 32, grid_step: 2.0 },
+  },
+  {
+    id: "serif_tilted",
+    name: "衬线半调",
+    tag: "细字 / 斜网",
+    desc: "收紧角度吸附并关闭像素方格量化，精准保留细小衬线字、微斜笔划与非正交半调圆。",
+    params: { auto_strategy: true, strat_precision_arc: true, strat_rounded_fillet: true, strat_organic_brush: false, strat_hairline_boost: true, alpha_mode: "auto", upscale: 0, threshold: 0.50, sdf_blend: 0.30, smooth_strength: 0.40, adaptive_scale: true, invert: false, dp_eps: 1.05, line_tol: 0.85, bevel_max: 4.5, angle_snap_deg: 0.8, corner_angle_deg: 34, curve_tol: 0.60, enable_halftone: true, enable_square_halftone: false, halftone_grid_snap: true, halftone_cluster_filter: true, circle_circularity: 0.77, halftone_max_r: 20, halftone_primitive: "native", hole_mode: "cutout", auto_grunge_ortho: false, texture_mode: "micro_circle", texture_area_max: 28, grid_step: 2.0 },
+  },
+  {
+    id: "fine_guilloche",
+    name: "细线旋纹",
+    tag: "低清 / 发丝",
+    desc: "强制 4× 超采 + 低阈值(0.36) + 弱 SDF 侵蚀，关闭半调/方格误判，最大限度连通 0.5~1px 细线。",
+    params: { auto_strategy: false, strat_precision_arc: true, strat_rounded_fillet: true, strat_organic_brush: false, strat_hairline_boost: true, alpha_mode: "auto", upscale: 4, threshold: 0.36, sdf_blend: 0.15, smooth_strength: 0.35, adaptive_scale: true, invert: false, dp_eps: 1.05, line_tol: 0.85, bevel_max: 3.5, angle_snap_deg: 1.0, corner_angle_deg: 36, curve_tol: 0.60, enable_halftone: false, enable_square_halftone: false, halftone_grid_snap: false, halftone_cluster_filter: true, circle_circularity: 0.85, halftone_max_r: 14, halftone_primitive: "native", hole_mode: "cutout", auto_grunge_ortho: false, texture_mode: "preserve", texture_area_max: 8, grid_step: 2.0 },
+  },
+  {
+    id: "liquid_splatter",
+    name: "飞溅墨迹",
+    tag: "有机 / 垂滴",
+    desc: "保留 45°/90° 硬几何切割与描边字，有机墨滴自动拟合极简顺滑曲线并防止细垂滴断裂。",
+    params: { auto_strategy: true, strat_precision_arc: true, strat_rounded_fillet: true, strat_organic_brush: true, strat_hairline_boost: true, alpha_mode: "auto", upscale: 0, threshold: 0.48, sdf_blend: 0.25, smooth_strength: 0.50, adaptive_scale: true, invert: false, dp_eps: 1.00, line_tol: 0.80, bevel_max: 2.0, angle_snap_deg: 1.6, corner_angle_deg: 36, curve_tol: 0.55, enable_halftone: false, enable_square_halftone: false, halftone_grid_snap: false, halftone_cluster_filter: true, circle_circularity: 0.86, halftone_max_r: 14, halftone_primitive: "native", hole_mode: "cutout", auto_grunge_ortho: false, texture_mode: "preserve", texture_area_max: 10, grid_step: 2.0 },
+  },
+  {
+    id: "calligraphy_ink",
+    name: "书法枯笔",
+    tag: "飞白 / 圆角",
+    desc: "专为高清毛笔书法、飞白枯笔与圆角字标校准：关闭自适应容差放大与微倒角坍缩，优先拟合高贴合贝塞尔曲线并完整保留细碎墨丝与设计圆角。",
+    params: { auto_strategy: false, strat_precision_arc: true, strat_rounded_fillet: true, strat_organic_brush: true, strat_hairline_boost: true, alpha_mode: "auto", upscale: 0, threshold: 0.50, sdf_blend: 0.12, smooth_strength: 0.20, adaptive_scale: false, invert: false, dp_eps: 0.50, line_tol: 0.35, bevel_max: 0.0, angle_snap_deg: 1.0, corner_angle_deg: 36, curve_tol: 0.38, enable_halftone: false, enable_square_halftone: false, halftone_grid_snap: false, halftone_cluster_filter: false, circle_circularity: 0.88, halftone_max_r: 12, halftone_primitive: "native", hole_mode: "cutout", auto_grunge_ortho: false, texture_mode: "preserve", texture_area_max: 8, grid_step: 2.0 },
+  },
+  {
+    id: "clean_minimal",
+    name: "极简几何",
+    tag: "最少锚点",
+    desc: "自动清理细碎杂点、强化直线锁定与角度吸附，输出最少锚点与最小体积 SVG。",
+    params: { auto_strategy: false, strat_precision_arc: true, strat_rounded_fillet: true, strat_organic_brush: false, strat_hairline_boost: false, alpha_mode: "auto", upscale: 0, threshold: 0.50, sdf_blend: 0.35, smooth_strength: 0.55, adaptive_scale: true, invert: false, dp_eps: 1.35, line_tol: 1.05, bevel_max: 6.5, angle_snap_deg: 2.2, corner_angle_deg: 38, curve_tol: 0.85, enable_halftone: true, enable_square_halftone: true, halftone_grid_snap: true, halftone_cluster_filter: true, circle_circularity: 0.78, halftone_max_r: 18, halftone_primitive: "native", hole_mode: "cutout", auto_grunge_ortho: false, texture_mode: "drop", texture_area_max: 24, grid_step: 2.5 },
+  },
+];
+
+let builtinPresets = FALLBACK_PRESETS;
+let customPresets = [];
+try {
+  const saved = JSON.parse(localStorage.getItem("vc_custom_presets") || "[]");
+  if (Array.isArray(saved)) customPresets = saved;
+} catch {}
+let presetList = [...builtinPresets, ...customPresets];
+let activePresetId = "universal_auto";
+
+function rebuildPresetList() {
+  presetList = [...builtinPresets, ...customPresets];
+  try { localStorage.setItem("vc_custom_presets", JSON.stringify(customPresets)); } catch {}
+  renderPresetButtons();
+}
+
+function markPresetCustom(label = "多策略自定义") {
+  activePresetId = null;
+  document.querySelectorAll("#presetGrid .preset-btn").forEach((b) => b.classList.remove("active"));
+  $("activePresetBadge").textContent = label;
+}
+
+function applyPresetById(id, triggerRun = true) {
+  const item = presetList.find((p) => p.id === id);
+  if (!item) return;
+  activePresetId = item.id;
+  Object.entries(item.params).forEach(([k, v]) => {
+    const el = $(`p_${k}`);
+    if (!el) return;
+    if (el.type === "checkbox") {
+      el.checked = Boolean(v);
+    } else {
+      el.value = v;
+    }
+    const valEl = $(`v_${k}`);
+    if (valEl) valEl.textContent = el.value;
+  });
+  syncStrategyChipsFromControls();
+  document.querySelectorAll("#presetGrid .preset-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.preset === item.id);
+  });
+  $("activePresetBadge").textContent = item.id === "universal_auto" ? "通用自适应" : item.name;
+  $("presetDesc").textContent = item.desc;
+  if (triggerRun) scheduleVectorize(50);
+}
+
+function renderPresetButtons() {
+  const grid = $("presetGrid");
+  grid.innerHTML = presetList.map((p) => `
+    <button class="preset-btn${p.id === "universal_auto" ? " preset-hero" : ""}${p.id === activePresetId ? " active" : ""}" data-preset="${escHtml(p.id)}" title="${escHtml(p.desc)}">
+      ${p.custom ? `<span class="preset-del" data-del-preset="${escHtml(p.id)}" title="删除自定义预设">×</span>` : ""}
+      <span class="p-name">${escHtml(p.name)}</span>
+      <span class="p-tag">${escHtml(p.tag || "")}</span>
+    </button>
+  `).join("");
+  grid.querySelectorAll(".preset-btn").forEach((btn) => {
+    btn.onclick = (ev) => {
+      if (ev.target && ev.target.dataset && ev.target.dataset.delPreset) {
+        ev.stopPropagation();
+        const delId = ev.target.dataset.delPreset;
+        customPresets = customPresets.filter((c) => c.id !== delId);
+        rebuildPresetList();
+        if (activePresetId === delId) {
+          $("p_fg_color").value = $("p_fg_color").defaultValue;
+          applyPresetById("universal_auto");
+        }
+        return;
+      }
+      applyPresetById(btn.dataset.preset, true);
+    };
+  });
+  const cur = presetList.find((p) => p.id === activePresetId);
+  if (cur) {
+    $("activePresetBadge").textContent = cur.id === "universal_auto" ? "通用自适应" : cur.name;
+    $("presetDesc").textContent = cur.desc;
+  }
+  syncStrategyChipsFromControls();
+}
+
+function openSavePresetModal() {
+  const inp = $("savePresetNameInput");
+  inp.value = `自定义方案 ${customPresets.length + 1}`;
+  $("savePresetModal").classList.add("open");
+  setTimeout(() => { inp.focus(); inp.select(); }, 30);
+}
+function closeSavePresetModal() {
+  $("savePresetModal").classList.remove("open");
+}
+function confirmSavePreset() {
+  const name = ($("savePresetNameInput").value || "").trim();
+  if (!name) return;
+  closeSavePresetModal();
+  const p = collectParams();
+  delete p.regions;
+  delete p.fg_color;
+  const enabledCount = [
+    p.strat_precision_arc,
+    p.strat_rounded_fillet,
+    p.strat_organic_brush,
+    p.strat_hairline_boost,
+    p.enable_halftone,
+    p.auto_grunge_ortho,
+  ].filter(Boolean).length;
+  const id = `custom_${Date.now()}`;
+  customPresets.push({
+    id,
+    name: name.slice(0, 14),
+    tag: `自定义 · ${enabledCount} 项`,
+    desc: `本地保存的自定义策略方案（已启用 ${enabledCount}/6 项策略模块${p.auto_strategy ? " · 逐轮廓智能分流" : ""}）。`,
+    custom: true,
+    params: p,
+  });
+  activePresetId = id;
+  rebuildPresetList();
+}
+
+$("btnSavePreset").onclick = openSavePresetModal;
+$("btnCloseSavePreset").onclick = closeSavePresetModal;
+$("btnCancelSavePreset").onclick = closeSavePresetModal;
+$("btnConfirmSavePreset").onclick = confirmSavePreset;
+$("savePresetModal").addEventListener("click", (e) => {
+  if (e.target === $("savePresetModal")) closeSavePresetModal();
+});
+$("savePresetNameInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") confirmSavePreset();
+  else if (e.key === "Escape") closeSavePresetModal();
+});
+
+renderPresetButtons();
+applyPresetById("universal_auto", false);
+
+async function syncPresetsFromServer() {
+  try {
+    let d;
+    if (hasTauriBridge()) {
+      d = await tauriInvoke("list_presets");
+    } else {
+      const r = await fetch("/api/presets");
+      if (!r.ok) return;
+      d = await r.json();
+    }
+    if (Array.isArray(d.presets) && d.presets.length > 0) {
+      builtinPresets = d.presets;
+      rebuildPresetList();
+    }
+  } catch {
+    // 保持内置预设
+  }
+}
+syncPresetsFromServer();
+
+// 文件上传 / 拖拽 / 剪贴板粘贴（全局放行拖拽，避免漏掉拖到边缘的图片）
+$("btnUpload").onclick = () => {
+  $("fileInput").value = "";
+  $("fileInput").click();
+};
+$("dropBox").onclick = () => {
+  $("fileInput").value = "";
+  $("fileInput").click();
+};
+$("fileInput").onchange = (e) => {
+  if (e.target.files && e.target.files[0]) loadImageFile(e.target.files[0]);
+};
+
+window.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  if ($("dropBox")) $("dropBox").classList.add("dragover");
+});
+window.addEventListener("dragleave", (e) => {
+  if (e.relatedTarget === null && $("dropBox")) $("dropBox").classList.remove("dragover");
+});
+window.addEventListener("drop", (e) => {
+  e.preventDefault();
+  if ($("dropBox")) $("dropBox").classList.remove("dragover");
+  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+    loadImageFile(e.dataTransfer.files[0]);
+  }
+});
+
+window.addEventListener("paste", (e) => {
+  const items = e.clipboardData?.items || [];
+  for (const it of items) {
+    if (it.type.startsWith("image/")) {
+      loadImageFile(it.getAsFile());
+      break;
+    }
+  }
+});
+
+// 导出 / 复制 SVG（Tauri 下调用系统原生保存对话框）
+$("btnExportSvg").onclick = async () => {
+  if (!state.svgRaw) return;
+  const defaultName = `${state.fileName}_vectra.svg`;
+  if (hasTauriBridge()) {
+    try {
+      const res = await tauriInvoke("save_svg_dialog", {
+        defaultName,
+        svgContent: state.svgRaw,
+      });
+      if (res && res.saved) {
+        const old = $("btnExportSvg").textContent;
+        $("btnExportSvg").textContent = "已保存";
+        $("statusHint").textContent = `已导出到: ${res.path}`;
+        setTimeout(() => { $("btnExportSvg").textContent = old; }, 1400);
+      }
+      return;
+    } catch (e) {
+      $("statusHint").textContent = `导出失败: ${e}`;
+      return;
+    }
+  }
+  const blob = new Blob([state.svgRaw], { type: "image/svg+xml;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = defaultName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+let copyFeedbackTimer = null;
+const copyButtonLabel = $("btnCopySvg").textContent;
+$("btnCopySvg").onclick = async () => {
+  if (!state.svgRaw) return;
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(state.svgRaw);
+    copied = true;
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = state.svgRaw;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { copied = document.execCommand("copy") === true; } catch {}
+    document.body.removeChild(ta);
+  }
+  $("btnCopySvg").textContent = copied ? "已复制" : "复制失败";
+  clearTimeout(copyFeedbackTimer);
+  copyFeedbackTimer = setTimeout(() => { $("btnCopySvg").textContent = copyButtonLabel; }, 1200);
+};
+
+// 批量多核处理弹窗逻辑
+function updateBatchReady() {
+  $("btnBatchRun").disabled = !(state.batchFiles.length > 0 && state.batchOutDir);
+}
+$("btnBatch").onclick = () => {
+  if (!hasTauriBridge()) {
+    $("statusHint").textContent = "批量导出仅在 Vectra 桌面端中可用";
+    return;
+  }
+  $("batchModal").classList.add("open");
+};
+$("btnCloseBatch").onclick = () => $("batchModal").classList.remove("open");
+$("batchModal").addEventListener("click", (e) => {
+  if (e.target === $("batchModal")) $("batchModal").classList.remove("open");
+});
+
+$("btnBatchPickFiles").onclick = async () => {
+  const files = await tauriInvoke("pick_batch_files");
+  if (Array.isArray(files) && files.length > 0) {
+    state.batchFiles = files;
+    $("batchFilesInfo").textContent = `已选择 ${files.length} 个文件`;
+    $("batchResultList").innerHTML = files.map((f) => {
+      const base = f.split(/[\\/]/).pop();
+      return `<div class="batch-item"><span>${escHtml(base)}</span><span style="color:var(--text-dim)">待处理</span></div>`;
+    }).join("");
+    updateBatchReady();
+  }
+};
+
+$("btnBatchPickOut").onclick = async () => {
+  const dir = await tauriInvoke("pick_output_folder");
+  if (dir) {
+    state.batchOutDir = dir;
+    $("batchOutInfo").textContent = dir;
+    updateBatchReady();
+  }
+};
+
+$("btnBatchRun").onclick = async () => {
+  if (!state.batchFiles.length || !state.batchOutDir) return;
+  $("btnBatchRun").disabled = true;
+  $("batchSummary").textContent = `正在多核并发处理 ${state.batchFiles.length} 张图片...`;
+  try {
+    const res = await tauriInvoke("batch_vectorize_files", {
+      inputPaths: state.batchFiles,
+      outputDir: state.batchOutDir,
+      params: collectParams(),
+      aiUpscale: collectAiUpscaleConfig(),
+    });
+    $("batchSummary").innerHTML = `完成: <b style="color:var(--green)">${res.succeeded}</b> 成功 / ${res.failed} 失败 · 总耗时 <b>${res.total_elapsed_ms} ms</b>`;
+    $("batchResultList").innerHTML = res.items.map((it) => {
+      const base = it.input_path.split(/[\\/]/).pop();
+      if (it.ok) {
+        return `<div class="batch-item"><span>${escHtml(base)}</span><span style="color:var(--green)">${it.anchors} 锚点 · ${it.svg_kb} KB · ${it.elapsed_ms}ms</span></div>`;
+      }
+      return `<div class="batch-item"><span>${escHtml(base)}</span><span style="color:var(--red)">${escHtml(it.error || "失败")}</span></div>`;
+    }).join("");
+  } catch (e) {
+    $("batchSummary").innerHTML = `<span style="color:var(--red)">批量导出出错: ${escHtml(e)}</span>`;
+  } finally {
+    updateBatchReady();
+  }
+};
+})();
+</script>
+</body>
+</html>

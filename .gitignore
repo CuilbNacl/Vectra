@@ -1,0 +1,18 @@
+# Dependencies & Build Artifacts
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+
+# Standalone executables, recovery logs & benchmark outputs
+*.exe
+bench_out/
+_recovered/
+*.part
+*.log
+.env
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

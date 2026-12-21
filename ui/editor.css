@@ -1,0 +1,331 @@
+/* Vectra (拓径) v2.5 — Flat Industrial Editor Chrome Styles */
+
+/* 左侧垂直工具条 */
+.toolbelt {
+  width: 44px;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px;
+  gap: 4px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  z-index: 6;
+}
+.toolbelt::-webkit-scrollbar { width: 0; }
+.tb-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: background .12s, color .12s, border-color .12s;
+}
+.tb-btn svg { width: 16px; height: 16px; display: block; }
+.tb-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-strong);
+  border-color: var(--border);
+}
+.tb-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+.tb-key {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-size: 8.5px;
+  font-weight: 600;
+  opacity: 0.72;
+  line-height: 1;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.tb-sep {
+  width: 22px;
+  height: 1px;
+  background: var(--border);
+  margin: 4px 0;
+  flex-shrink: 0;
+}
+.tb-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  display: block;
+}
+
+/* 标尺 + 画布四宫格容器 */
+.viewport-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  grid-template-rows: 22px 1fr;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+.viewport-grid.rulers-hidden {
+  grid-template-columns: 0px 1fr;
+  grid-template-rows: 0px 1fr;
+}
+.viewport-grid.rulers-hidden .ruler-corner,
+.viewport-grid.rulers-hidden .ruler-top,
+.viewport-grid.rulers-hidden .ruler-left {
+  display: none;
+}
+.ruler-corner {
+  background: var(--bg-subbar);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 9.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+}
+.ruler-corner:hover { color: var(--accent-text); background: var(--bg-hover); }
+.ruler-top {
+  width: 100%;
+  height: 22px;
+  display: block;
+  cursor: ns-resize;
+  user-select: none;
+}
+.ruler-left {
+  width: 22px;
+  height: 100%;
+  display: block;
+  cursor: ew-resize;
+  user-select: none;
+}
+
+/* 钢笔模式浮条（画布子栏内） */
+.pen-mode-pill {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+/* 选中锚点快捷浮条 */
+.node-quick-bar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-hover);
+  box-shadow: var(--panel-shadow);
+  border-radius: 6px;
+  padding: 5px 8px;
+  display: none;
+  align-items: center;
+  gap: 5px;
+  z-index: 25;
+  flex-wrap: nowrap;
+  max-width: calc(100% - 24px);
+  overflow-x: auto;
+}
+.node-coord {
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-text);
+  padding: 0 7px 0 2px;
+  border-right: 1px solid var(--border);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 右侧面板：布尔运算 / 样式 / 本机字体 / 图层管理 */
+.rightbar {
+  width: 274px;
+}
+.bool-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.bool-btn {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  padding: 6px 7px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background .12s, border-color .12s, color .12s;
+}
+.bool-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+.bool-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-strong);
+}
+.bool-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.prop-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 8px;
+  margin-bottom: 8px;
+}
+.prop-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.prop-inline input[type="color"] {
+  width: 32px;
+  height: 26px;
+  padding: 2px;
+  flex-shrink: 0;
+}
+.prop-inline input[type="number"],
+.text-input {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  border-radius: 4px;
+  padding: 5px 7px;
+  font-size: 12px;
+  width: 100%;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  transition: border-color .12s;
+}
+.prop-inline input[type="number"]:focus,
+.text-input:focus {
+  border-color: var(--accent);
+}
+textarea.text-input {
+  resize: vertical;
+  min-height: 44px;
+  line-height: 1.45;
+}
+.highlight-card {
+  border-color: var(--accent) !important;
+}
+
+/* 图层管理行 */
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin-bottom: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color .12s, background .12s;
+}
+.layer-row:last-child { margin-bottom: 0; }
+.layer-row:hover { border-color: var(--border-hover); background: var(--bg-hover); }
+.layer-row.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.layer-icon-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 12px;
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.layer-icon-btn:hover { background: var(--bg-hover); color: var(--text-strong); }
+.layer-icon-btn.off { opacity: 0.38; }
+.layer-icon-btn.locked { color: var(--amber); }
+.layer-icon-btn.del { color: var(--red); }
+.layer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-main);
+  font-size: 11.5px;
+}
+.layer-count {
+  font-size: 10.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* 危险按钮 & .ai 导出按钮 */
+.btn-danger {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--red);
+}
+.btn-danger:hover {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: var(--red);
+  color: var(--red);
+}
+.btn-ai {
+  background: var(--ai-accent);
+  border-color: var(--ai-accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+.btn-ai:hover:not(:disabled) {
+  background: var(--ai-accent-hover);
+  border-color: var(--ai-accent-hover);
+}
+
+.drop-actions {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 1380px) {
+  .rightbar { width: 256px; }
+  .toolbelt { width: 40px; }
+  .tb-btn { width: 32px; height: 32px; }
+}
+@media (max-width: 1180px) {
+  .rightbar { width: 242px; }
+}
